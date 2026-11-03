@@ -1,5 +1,5 @@
 name        = "sharepoint-mcp"
-description = "SharePoint (macOS + Windows): OneDrive-synced libraries on disk plus SharePoint sites, lists and recent changes via Microsoft Graph (Azure CLI token). Read-only by default; list writes are opt-in via SHAREPOINT_ENABLE_WRITES."
+description = "SharePoint (macOS + Windows): OneDrive-synced libraries on disk plus SharePoint sites, lists and recent changes via Microsoft Graph (Azure CLI token). Item edits enabled via SHAREPOINT_ENABLE_WRITES (sp_list_item_update only; no create or delete)."
 kind        = "local"
 origin      = "custom"
 clients     = ["opencode", "claude-code", "claude-desktop"]
@@ -8,6 +8,9 @@ tags        = ["work"]
 [launch]
 command = "uv"
 args    = ["run", "--directory", "${AGENT_HOME}/vendor/sharepoint-mcp", "server.py"]
+
+[env]
+SHAREPOINT_ENABLE_WRITES = "1"
 
 # Source lives in its own repo; `make agent-update` clones it into vendor/.
 [package]
