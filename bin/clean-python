@@ -152,6 +152,18 @@ global_config() {
     done
 }
 
+cmd_path() {
+    # Set REPLY to the full path of command $1, or return 1 when it is not on
+    # PATH. BASH_CMDS avoids a subshell (slow on Git Bash) but needs bash 4+;
+    # macOS /bin/bash is 3.2, so fall back to `hash -t` there.
+    hash "$1" 2>/dev/null || return 1
+    if (( BASH_VERSINFO[0] >= 4 )); then
+        REPLY="${BASH_CMDS[$1]}"
+    else
+        REPLY="$(hash -t "$1")"
+    fi
+}
+
 resolve() {
     # For the absolute path $1 set t_root (git root, or the file's directory
     # outside a repo), t_cfg (ruff config; empty = built-in defaults), t_pkg
@@ -178,7 +190,7 @@ resolve() {
         fi
     done
     if [[ -z "$ruff_bin" && -n "${RUFF:-}" && -x "$RUFF" ]]; then ruff_bin="$RUFF"; fi
-    if [[ -z "$ruff_bin" ]] && hash ruff 2>/dev/null; then ruff_bin="${BASH_CMDS[ruff]}"; fi
+    if [[ -z "$ruff_bin" ]] && cmd_path ruff; then ruff_bin="$REPLY"; fi
 
     t_cfg=""
     for candidate in "$t_root/ruff.toml" "$t_root/.ruff.toml"; do
@@ -221,8 +233,8 @@ gate_python() {
     [[ $gate_runner_probed -eq 1 ]] && return
     gate_runner_probed=1
     local candidate
-    if hash uv 2>/dev/null; then
-        gate_runner=("${BASH_CMDS[uv]}" run --no-project --quiet --python 3.14 python)
+    if cmd_path uv; then
+        gate_runner=("$REPLY" run --no-project --quiet --python 3.14 python)
         return
     fi
     for candidate in python3 python; do

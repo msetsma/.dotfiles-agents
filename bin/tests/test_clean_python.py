@@ -86,7 +86,7 @@ RUFF_TOML = textwrap.dedent("""
 @pytest.fixture
 def project() -> Iterator[Path]:
     with tempfile.TemporaryDirectory(prefix='clean-python-') as tmp:
-        root = Path(tmp)
+        root = Path(tmp).resolve()  # macOS: /var is a symlink to /private/var
         (root / 'ruff.toml').write_text(RUFF_TOML)
         yield root
 
