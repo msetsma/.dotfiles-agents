@@ -9,6 +9,11 @@ tags        = ["work"]
 command = "npx"
 args    = ["-y", "{{package}}", "server", "start"]
 
+# Use the signed-in az CLI only. The default chain ends in
+# InteractiveBrowserCredential, which pops a browser tab on a miss.
+[env]
+AZURE_TOKEN_CREDENTIALS = "AzureCliCredential"
+
 # Floats at the npm `latest` dist-tag - no version to bump by hand.
 # `make agent-outdated` reports what upstream is today.
 [package]

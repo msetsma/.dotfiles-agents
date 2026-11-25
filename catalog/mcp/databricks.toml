@@ -10,7 +10,7 @@ command = "uv"
 args    = ["run", "--quiet", "--project", "${AGENT_HOME}/mcp/databricks-mcp", "databricks-mcp"]
 
 [env]
-DATABRICKS_CONFIG_PROFILE = "DEFAULT"
+DATABRICKS_CONFIG_PROFILE = "dev"
 
 # Claude Code lazy-loads this server's tools behind a search step.
 [extra.claude-code]

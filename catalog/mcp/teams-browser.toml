@@ -9,6 +9,10 @@ tags        = ["work"]
 command = "uv"
 args    = ["run", "--directory", "${AGENT_HOME}/vendor/teams-mcp", "--extra", "mcp", "teams-browser-mcp"]
 
+# Sign in through the real Safari (reads an open Teams tab) instead of Playwright Firefox.
+[env]
+TEAMS_BROWSER_BROWSER = "safari"
+
 # Source lives in its own repo; `make agent-update` clones it into vendor/.
 [package]
 manager = "git"
