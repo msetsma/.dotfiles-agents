@@ -187,7 +187,6 @@ and `catalog/local.toml`.
 | `azure-devops`                               | external | `npx @azure-devops/mcp@latest ${ADO_ORG}`                               | opencode, Claude Code, Claude Desktop        |
 | `github`                                     | external | remote `api.githubcopilot.com/mcp/`                                     | opencode, Claude Code                        |
 | `iMCP`                                       | external | `/Applications/iMCP.app/…/imcp-server`                                  | opencode, Claude Code, Claude Desktop, Codex |
-| `playwright`                                 | external | `npx @playwright/mcp@latest --headless`                                 | opencode                                     |
 | [`spotify`](https://github.com/marcelmarais/spotify-mcp-server) | external | `node ~/.dotfiles-agents/vendor/spotify-mcp-server/build/index.js` | Claude Code, Claude Desktop                  |
 | `solidcraft`                                 | external | `solidcraft-cli mcp` (ships with the SolidCraft app)                    | Claude Code, Claude Desktop (Windows box only, via `local.toml`) |
 
@@ -339,7 +338,7 @@ Windows) opts into a subset in its own untracked `catalog/local.toml`:
 [profile]
 clients      = ["claude-code", "claude-desktop"]   # or "auto"
 exclude_tags = ["work", "macos"]
-exclude      = ["playwright"]                      # by name, any kind
+exclude      = ["databricks"]                      # by name, any kind
 
 [commands]
 npx = ["cmd", "/c", "npx"]                         # list = command + arg prefix
@@ -348,7 +347,7 @@ npx = ["cmd", "/c", "npx"]                         # list = command + arg prefix
 path        = "~/AppData/Roaming/Claude/claude_desktop_config.json"
 inject_path = ""
 
-[mcp.playwright]                                   # over catalog/mcp/playwright.toml
+[mcp.solidcraft]                                   # over catalog/mcp/solidcraft.toml
 clients = ["claude-code", "claude-desktop"]
 ```
 

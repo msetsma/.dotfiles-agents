@@ -73,7 +73,7 @@ def test_profile_filters_real_catalog() -> None:
     rules = {'exclude_tags': ['work', 'macos'], 'exclude': ['python-clean', 'python-clean-stop']}
     catalogs = load_catalogs(build_context(load_local()), {}, rules)
     assert not {'entra-mcp', 'teams-browser', 'sharepoint-mcp', 'apple-mail', 'iMCP'} & set(catalogs['mcp'])
-    assert {'github', 'notes', 'playwright'} <= set(catalogs['mcp'])
+    assert {'github', 'notes', 'browser'} <= set(catalogs['mcp'])
     assert not {'python-clean', 'python-clean-stop'} & set(catalogs['hooks'])
 
 
@@ -102,10 +102,10 @@ def test_client_override_deep_merges() -> None:
 
 
 def test_mcp_override_replaces_clients_and_merges_env() -> None:
-    local = {'mcp': {'playwright': {'clients': ['claude-code']}, 'notes': {'env': {'VAULT_PATH': 'C:/vault'}}}}
+    local = {'mcp': {'browser': {'clients': ['claude-code']}, 'notes': {'env': {'VAULT_PATH': 'C:/vault'}}}}
     base = load_mcp(build_context(load_local()), {})
     mcp = load_mcp(build_context(local), local)
-    assert mcp['playwright']['clients'] == ['claude-code']
+    assert mcp['browser']['clients'] == ['claude-code']
     # The override replaces the keys it sets and inherits the catalog's other
     # env vars. Derive the expectation from the catalog so the test tracks
     # changes instead of pinning today's full env set.
@@ -122,10 +122,10 @@ def test_split_command(command: str | list[str], expected: tuple[str, list[str]]
 
 def test_list_command_prefixes_args() -> None:
     local = {'commands': {'npx': ['cmd', '/c', 'npx']}}
-    srv = load_mcp(build_context(local), local)['playwright']
+    srv = load_mcp(build_context(local), local)['azure']
     assert srv['command'] == 'cmd'
     assert srv['args'][:2] == ['/c', 'npx']
-    assert srv['args'][2:] == ['-y', '@playwright/mcp@latest', '--headless']
+    assert srv['args'][2:] == ['-y', '@azure/mcp@latest', 'server', 'start']
 
 
 # --------------------------------------------------------------------------- #
