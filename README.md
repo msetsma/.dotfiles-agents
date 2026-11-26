@@ -250,6 +250,11 @@ Python file an agent writes (the `python-clean` hooks and opencode plugin) and,
 through `githooks/pre-commit`, on every staged Python file at commit time, so
 code written by hand or by another tool gets the same check.
 
+![The Python gate cycle: every edit, end of turn, commit](docs/python-gate.svg)
+
+The diagram is rendered from [`docs/python-gate.d2`](docs/python-gate.d2) with
+`d2 --layout elk --pad 20 python-gate.d2 python-gate.svg`, run from `docs/`.
+
 1. **ruff** with the project's config (git-root `ruff.toml`, `.ruff.toml`, or
    `pyproject.toml` `[tool.ruff]`), else the global one (`~/.config/ruff` or
    `%APPDATA%\ruff`, kept in the `.dotfiles` repo). It enforces typed
