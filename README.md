@@ -1,3 +1,5 @@
+<p><img src="docs/icon.png" alt="Dotfiles Agents icon" width="96" /></p>
+
 # Agent configs: MCP servers, skills, plugins, hooks, instructions & pi packages
 
 [![License: Apache-2.0](https://img.shields.io/github/license/msetsma/.dotfiles-agents?style=flat-square)](https://github.com/msetsma/.dotfiles-agents/blob/main/LICENSE) [![Last commit](https://img.shields.io/github/last-commit/msetsma/.dotfiles-agents?style=flat-square)](https://github.com/msetsma/.dotfiles-agents/commits/main)
@@ -184,10 +186,9 @@ and `catalog/local.toml`.
 | `apple-mail`                                 | external | `apple-mail-mcp` (uv tool)                                              | opencode, Claude Code, Claude Desktop        |
 | `databricks`                                 | external | `uv run --quiet --project ~/.dotfiles-agents/mcp/databricks-mcp databricks-mcp` | opencode, Claude Code, Claude Desktop, Codex |
 | `azure`                                      | external | `npx @azure/mcp@latest server start`                                    | opencode, Claude Code, Claude Desktop        |
-| `azure-devops`                               | external | `npx @azure-devops/mcp@latest ${ADO_ORG}`                               | opencode, Claude Code, Claude Desktop        |
+| `azure-devops`                               | external | `npx @azure-devops/mcp@latest ${ADO_ORG} -a azcli`                      | opencode, Claude Code, Claude Desktop        |
 | `github`                                     | external | remote `api.githubcopilot.com/mcp/`                                     | opencode, Claude Code                        |
 | `iMCP`                                       | external | `/Applications/iMCP.app/…/imcp-server`                                  | opencode, Claude Code, Claude Desktop, Codex |
-| `playwright`                                 | external | `npx @playwright/mcp@latest --headless`                                 | opencode                                     |
 | [`spotify`](https://github.com/marcelmarais/spotify-mcp-server) | external | `node ~/.dotfiles-agents/vendor/spotify-mcp-server/build/index.js` | Claude Code, Claude Desktop                  |
 | `solidcraft`                                 | external | `solidcraft-cli mcp` (ships with the SolidCraft app)                    | Claude Code, Claude Desktop (Windows box only, via `local.toml`) |
 
@@ -202,6 +203,7 @@ and `catalog/local.toml`.
 | `demo-gif` | Claude Code | `macos` | Records a terminal demo GIF with vhs from an isolated, offline tape, then pulls frames out to check it (`bin/demo-gif`) |
 | `watch-capture` | Claude Code | `personal` | Adds or updates a watch in the private Obsidian watch collection: exact reference, sourced specs, dated prices, a normalized image, brand and movement links |
 | `python-review` | Claude Code | | Checklist for the Python judgement calls the gate cannot enforce: immutability, composition, records over threaded values, output-diffed refactors, dead-code checks before deleting |
+| `t3-project-icons` | Claude Code | | Generates small square icons for T3 Code projects (local and linked machines) with interactive repo, style, model, preview, and optional `README.md` updates |
 | `example-skill` | Claude Code | | Template: placeholder skill proving the skills pipeline |
 
 ### Hooks
@@ -249,6 +251,11 @@ Python is checked by tools, not instructions. `bin/clean-python` runs on every
 Python file an agent writes (the `python-clean` hooks and opencode plugin) and,
 through `githooks/pre-commit`, on every staged Python file at commit time, so
 code written by hand or by another tool gets the same check.
+
+![The Python gate cycle: every edit, end of turn, commit](docs/python-gate.svg)
+
+The diagram is rendered from [`docs/python-gate.d2`](docs/python-gate.d2) with
+`d2 --layout elk --pad 20 python-gate.d2 python-gate.svg`, run from `docs/`.
 
 1. **ruff** with the project's config (git-root `ruff.toml`, `.ruff.toml`, or
    `pyproject.toml` `[tool.ruff]`), else the global one (`~/.config/ruff` or
@@ -334,7 +341,7 @@ Windows) opts into a subset in its own untracked `catalog/local.toml`:
 [profile]
 clients      = ["claude-code", "claude-desktop"]   # or "auto"
 exclude_tags = ["work", "macos"]
-exclude      = ["playwright"]                      # by name, any kind
+exclude      = ["databricks"]                      # by name, any kind
 
 [commands]
 npx = ["cmd", "/c", "npx"]                         # list = command + arg prefix
@@ -343,7 +350,7 @@ npx = ["cmd", "/c", "npx"]                         # list = command + arg prefix
 path        = "~/AppData/Roaming/Claude/claude_desktop_config.json"
 inject_path = ""
 
-[mcp.playwright]                                   # over catalog/mcp/playwright.toml
+[mcp.solidcraft]                                   # over catalog/mcp/solidcraft.toml
 clients = ["claude-code", "claude-desktop"]
 ```
 

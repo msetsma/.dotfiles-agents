@@ -8,7 +8,10 @@ tags        = ["work"]
 [launch]
 command = "npx"
 # ADO_ORG is set in the untracked catalog/local.toml (see local.toml.example).
-args    = ["-y", "{{package}}", "${ADO_ORG}"]
+# `-a azcli` reuses the signed-in `az` session. The default ("interactive")
+# runs an MSAL browser login with no token cache, so every new agent process
+# popped a localhost "Auth code was successfully acquired" tab.
+args    = ["-y", "{{package}}", "${ADO_ORG}", "-a", "azcli"]
 
 [package]
 manager = "npm"

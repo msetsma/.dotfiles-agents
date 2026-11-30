@@ -1,0 +1,86 @@
+# The Python gate cycle: what bin/clean-python does after each edit, at the end
+# of a turn, and at commit time. Render from docs/ with:
+#   d2 --layout elk --pad 20 python-gate.d2 python-gate.svg
+direction: down
+
+classes: {
+  step: {style: {border-radius: 6}}
+  ask: {shape: diamond}
+  good: {style: {fill: "#e3f5e6"; stroke: "#2e7d32"}}
+  bad: {style: {fill: "#fdecea"; stroke: "#c62828"}}
+  note: {shape: page; style: {fill: "#fff8e1"; stroke: "#f9a825"}}
+}
+
+write: Claude writes foo.py\n(Write / Edit / MultiEdit) {class: step}
+
+edit: "1 · Every edit: PostToolUse hook, phase edit" {
+  baseline: Read the baseline:\nfoo.py at git HEAD\n(follows git mv renames) {class: step}
+  has_base: Baseline exists? {class: ask}
+  lint_ok: Baseline has no\nruff findings? {class: ask}
+  fix: ruff check --fix {class: step}
+  fmt_ok: Baseline already\nformatted? {class: ask}
+  format: ruff format {class: step}
+  keep: Leave legacy code as it is\n(no fix, no reformat) {class: step}
+  local: "File-local checks, # noqa ignored:\nruff + GATE001 length, GATE002 dataclass,\nGATE005 type-ignore, GATE006 swallowed except" {class: step}
+  ratchet: Keep only new findings:\nfingerprint = code + message + line text,\ncounted against HEAD's version {class: step}
+  any: New findings? {class: ask}
+
+  baseline -> has_base
+  has_base -> fix: no: new file, every\nfinding counts
+  has_base -> lint_ok: yes
+  lint_ok -> fix: yes
+  lint_ok -> fmt_ok: no
+  fix -> fmt_ok
+  fmt_ok -> format: yes
+  fmt_ok -> keep: no
+  format -> local
+  keep -> local
+  local -> ratchet
+  ratchet -> any
+}
+
+write -> edit.baseline
+edit.any -> fix_now: yes: exit 2
+edit.any -> carry_on: no: exit 0
+
+fix_now: "Findings sent back to Claude:\nit fixes them, and the edit\nruns through step 1 again" {class: bad}
+
+carry_on: Claude keeps working\n(the file is recorded for the Stop check) {class: good}
+
+stop: "2 · End of turn: Stop hook, phase full" {
+  collect: "Files to check:\nevery file the edit hook saw\n+ dirty .py changed since the session started\n(catches files written through the shell)" {class: step}
+  full: Edit-phase checks again\n+ GATE003 vulture (dead code)\n+ GATE004 ty (type errors) {class: step}
+  lines: vulture and ty: keep findings\non lines changed since HEAD only {class: step}
+  any: New findings? {class: ask}
+
+  collect -> full -> lines -> any
+}
+
+carry_on -> stop.collect: Claude tries to end the turn
+stop.any -> refuse: yes: exit 2
+stop.any -> done: no: exit 0
+
+refuse: "Turn cannot end: Claude fixes\nthe findings (each fix runs\nthrough step 1), then tries again" {class: bad}
+escape: "Escape valves:\nclean-python --waive <file> (user approves)\nor given up after 3 refused stops" {class: note}
+refuse -> escape {style.stroke-dash: 3}
+
+done: Turn ends {class: good}
+
+commit: "3 · Commit: githooks/pre-commit runs clean-python --staged" {
+  staged: Each staged .py file {class: step}
+  unstaged: Unstaged changes\nin the file? {class: ask}
+  check: "Full-phase checks, no fixes\n+ GATE007 not formatted\n(only if HEAD's version was formatted)" {class: step}
+  any: New findings? {class: ask}
+
+  staged -> unstaged
+  unstaged -> check: no
+  check -> any
+}
+
+done -> commit.staged: git commit (by you, Claude or any tool)
+commit.any -> abort: yes: exit 1
+commit.unstaged -> abort: "yes: refused, exit 1"
+commit.any -> committed: no: exit 0
+
+abort: Commit aborted,\nfindings shown {class: bad}
+committed: Commit goes ahead,\nthen the repo's own .git/hooks run {class: good}

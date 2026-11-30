@@ -1,0 +1,3 @@
+name        = "t3-project-icons"
+description = "Generate small square project icons for repositories in T3 Code (and optionally add them to README.md): discovers local and linked projects, asks which repos, visual style, image-generation model/provider, preview/sample mode, and README updates to run, inspects each repo's real purpose first, and applies icons safely."
+clients     = ["claude-code"]
