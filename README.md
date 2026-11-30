@@ -186,7 +186,7 @@ and `catalog/local.toml`.
 | `apple-mail`                                 | external | `apple-mail-mcp` (uv tool)                                              | opencode, Claude Desktop                     |
 | `databricks`                                 | external | `uv run --quiet --project ~/.dotfiles-agents/mcp/databricks-mcp databricks-mcp` | opencode, Claude Code, Claude Desktop, Codex |
 | `azure`                                      | external | `npx @azure/mcp@latest server start`                                    | opencode, Claude Code, Claude Desktop        |
-| `azure-devops`                               | external | `npx @azure-devops/mcp@latest ${ADO_ORG}`                               | opencode, Claude Code, Claude Desktop        |
+| `azure-devops`                               | external | `npx @azure-devops/mcp@latest ${ADO_ORG} -a azcli`                      | opencode, Claude Code, Claude Desktop        |
 | `github`                                     | external | remote `api.githubcopilot.com/mcp/`                                     | opencode, Claude Code                        |
 | `iMCP`                                       | external | `/Applications/iMCP.app/…/imcp-server`                                  | opencode, Claude Code, Claude Desktop, Codex |
 | [`spotify`](https://github.com/marcelmarais/spotify-mcp-server) | external | `node ~/.dotfiles-agents/vendor/spotify-mcp-server/build/index.js` | Claude Code, Claude Desktop                  |
