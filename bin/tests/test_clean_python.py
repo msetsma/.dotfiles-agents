@@ -349,6 +349,41 @@ def test_pyproject_without_tool_ruff_falls_back_to_global(git_project: Path, tmp
     assert config_for(path, env=isolated_env(tmp_path)) == str(global_cfg)
 
 
+def test_worktree_hook_finds_the_project_config(git_project: Path, tmp_path: Path) -> None:
+    # A pre-commit hook in a linked worktree runs with GIT_DIR exported and no
+    # GIT_WORK_TREE; the gate fell back to the global config and failed whole
+    # files of a project with its own [tool.ruff] (specparser, 2026-12-04).
+    git = shutil.which('git')
+    assert git is not None
+    (git_project / 'pyproject.toml').write_text('[project]\nname = "x"\n\n[tool.ruff]\nline-length = 88\n')
+    (git_project / 'pkg').mkdir()
+    write(git_project / 'pkg', 'a.py', 'x = 1\n')
+
+    def run(*args: str, cwd: Path = git_project) -> str:
+        return subprocess.run([git, *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+    run('add', '-A')
+    run(
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@t',
+        '-c',
+        'core.hooksPath=/dev/null',
+        '-c',
+        'commit.gpgsign=false',
+        'commit',
+        '-qm',
+        'init',
+    )
+    linked = tmp_path / 'linked'
+    run('worktree', 'add', '-q', '--detach', str(linked))
+    linked = linked.resolve()
+    git_dir = run('rev-parse', '--absolute-git-dir', cwd=linked)
+    env = {**isolated_env(tmp_path), 'GIT_DIR': git_dir}
+    assert config_for(linked / 'pkg' / 'a.py', env=env) == str(linked / 'pyproject.toml')
+
+
 def test_nested_config_is_ignored(git_project: Path, tmp_path: Path) -> None:
     sub = git_project / 'pkg'
     sub.mkdir()
