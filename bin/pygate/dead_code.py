@@ -52,7 +52,17 @@ NOT_PRODUCTION = (
     '.git/*',
 )
 CONVENTION_FILES = frozenset(
-    {'conf.py', 'setup.py', 'manage.py', 'noxfile.py', 'fabfile.py', 'wsgi.py', 'asgi.py', 'gunicorn.conf.py'}
+    {
+        'conf.py',
+        'setup.py',
+        'manage.py',
+        'noxfile.py',
+        'fabfile.py',
+        'wsgi.py',
+        'asgi.py',
+        'gunicorn.conf.py',
+        'vulture_whitelist.py',
+    }
 )
 CONVENTION_DIRS = frozenset({'migrations', 'alembic'})
 PLAIN_DECORATORS = frozenset(
