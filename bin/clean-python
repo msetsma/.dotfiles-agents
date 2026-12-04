@@ -174,7 +174,10 @@ resolve() {
     dir_of "$1"
     physical_dir "$REPLY"
     dir="$REPLY"
-    t_root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)"
+    # A git hook in a linked worktree inherits GIT_DIR without GIT_WORK_TREE,
+    # and git then takes the -C directory itself as the top level, so the
+    # project config was never found. Find the root from the path alone.
+    t_root="$(unset GIT_DIR GIT_WORK_TREE; git -C "$dir" rev-parse --show-toplevel 2>/dev/null)"
     if [[ -n "$t_root" ]]; then
         to_posix "$t_root"
         t_root="$REPLY"
