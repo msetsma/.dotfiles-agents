@@ -133,6 +133,24 @@ def test_baseline_is_the_committed_text(repo: Path) -> None:
 
 
 @needs_git
+def test_baseline_found_from_a_linked_worktree_hook(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A pre-commit hook in a linked worktree runs with GIT_DIR exported and no
+    # GIT_WORK_TREE; the baseline came back None and every legacy finding was
+    # new, so the commit was refused (specparser, 2026-12-04).
+    commit(repo, 'pkg/a.py', 'x = 1\n')
+    linked = tmp_path / 'linked'
+    git(repo, 'worktree', 'add', '-q', '--detach', str(linked))
+    assert GIT is not None
+    git_dir = subprocess.run(
+        [GIT, 'rev-parse', '--absolute-git-dir'], cwd=linked, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    monkeypatch.setenv('GIT_DIR', git_dir)
+    assert committed(linked / 'pkg' / 'a.py') == Committed('x = 1\n')
+
+
+@needs_git
 def test_no_baseline_for_untracked_or_outside_git(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
     commit(repo, 'a.py', 'x = 1\n')
     assert committed(write(repo, 'new.py', 'x = 1\n')) is None

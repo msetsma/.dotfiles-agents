@@ -1,6 +1,7 @@
 """Locate and run the external programs the gate needs (git, vulture, ty)."""
 
 import logging
+import os
 import shutil
 import subprocess
 from collections.abc import Sequence
@@ -44,6 +45,17 @@ def run_tool(argv: Sequence[str], cwd: Path) -> str | None:
     return done.stdout
 
 
+def _path_anchored_env() -> dict[str, str]:
+    """This environment without the repository git exports to hooks.
+
+    A hook in a linked worktree inherits GIT_DIR without GIT_WORK_TREE, and git
+    then takes the `-C` directory as the top level, so `show HEAD:./file` from a
+    subdirectory found no baseline and every legacy finding read as new. Every
+    call here names its repository by `-C`, so the path alone must decide it.
+    """
+    return {k: v for k, v in os.environ.items() if k not in {'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'}}
+
+
 def run_git(cwd: Path, *args: str) -> str | None:
     """`git -C cwd <args>`: its stdout, line endings as git wrote them, on success; else None (a missing git also warns)."""
     git = shutil.which('git')
@@ -51,7 +63,13 @@ def run_git(cwd: Path, *args: str) -> str | None:
         log.warning('python_gate: git not found; checks that need it are skipped')
         return None
     try:
-        done = subprocess.run([git, '-C', str(cwd), *args], capture_output=True, timeout=GIT_TIMEOUT, check=False)
+        done = subprocess.run(
+            [git, '-C', str(cwd), *args],
+            capture_output=True,
+            timeout=GIT_TIMEOUT,
+            check=False,
+            env=_path_anchored_env(),
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
         log.warning('python_gate: git failed in %s: %s', cwd, exc)
         return None
