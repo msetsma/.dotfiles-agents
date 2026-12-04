@@ -72,6 +72,7 @@ def test_is_test_file(path: str, expected: bool) -> None:
         ('app/migrations/0001_initial.py', True),
         ('alembic/versions/abc.py', True),
         ('setup.py', True),
+        ('vulture_whitelist.py', True),
         ('pkg/config.py', False),
     ],
 )
