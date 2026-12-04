@@ -111,6 +111,15 @@ def test_broad_except_that_reraises_passes() -> None:
     assert check_swallowed_errors(PATH, tree_of(text)) == []
 
 
+def test_marked_catch_all_passes() -> None:
+    # A guard that keeps one bad item from aborting a batch is deliberate
+    # (specparser's per-document job loop, 2026-12-04).
+    text = 'for doc in docs:\n    try:\n        run(doc)\n    except Exception as exc:  # gate: catch-all: one document must not abort the batch\n        record(doc, exc)\n'
+    assert check_swallowed_errors(PATH, ast.parse(text), text.splitlines()) == []
+    unmarked = text.replace('  # gate: catch-all: one document must not abort the batch', '')
+    assert codes(check_swallowed_errors(PATH, ast.parse(unmarked), unmarked.splitlines())) == ['GATE006']
+
+
 def test_specific_except_passes() -> None:
     text = """
         try:

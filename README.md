@@ -274,7 +274,7 @@ The diagram is rendered from [`docs/python-gate.d2`](docs/python-gate.d2) with
    | `GATE003` | Dead code: vulture, scanning the whole git project with tests excluded, finds no use for a function, method, class, property or module constant. Registered functions (any non-plain decorator), overrides of imported base classes, `pyproject.toml` entry points, `pytest_*` hooks and convention files (`conf.py`, settings, migrations) count as used; anything else a framework calls goes in `vulture_whitelist.py` |
    | `GATE004` | Type errors from ty, run from the package directory so it finds the package `.venv` (unresolved imports ignored) |
    | `GATE005` | Type-check suppression comments (`# type: ignore`, `# ty: ignore`, `# pyright: ignore`) |
-   | `GATE006` | A broad `except` (or `suppress(Exception)`) that does not re-raise |
+   | `GATE006` | A broad `except` (or `suppress(Exception)`) that does not re-raise; mark a deliberate one `# gate: catch-all: <why>` |
    | `GATE007` | Not formatted (commit time only) |
 
    vulture and ty come from PATH or `uvx`; the gate needs Python >= 3.14 (via

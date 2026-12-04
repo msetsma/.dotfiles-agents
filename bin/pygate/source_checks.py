@@ -11,6 +11,7 @@ from pygate.findings import Finding
 
 
 __all__ = [
+    'CATCH_ALL_MARKER',
     'MAX_LINES',
     'MUTABLE_MARKER',
     'check_dataclasses',
@@ -22,6 +23,7 @@ __all__ = [
 
 MAX_LINES = 800
 MUTABLE_MARKER = '# gate: mutable'
+CATCH_ALL_MARKER = '# gate: catch-all'
 SUPPRESSION = re.compile(r'#\s*(type|ty|pyright|mypy)\s*:\s*ignore\b')
 BROAD_ERRORS = frozenset({'Exception', 'BaseException'})
 
@@ -48,8 +50,8 @@ def _is_frozen(node: ast.expr) -> bool:
     )
 
 
-def _marked_mutable(lines: Sequence[str], *linenos: int) -> bool:
-    return any(MUTABLE_MARKER in lines[n - 1] for n in linenos if 0 < n <= len(lines))
+def _marked(marker: str, lines: Sequence[str], *linenos: int) -> bool:
+    return any(marker in lines[n - 1] for n in linenos if 0 < n <= len(lines))
 
 
 def check_dataclasses(path: Path, tree: ast.Module, lines: Sequence[str]) -> list[Finding]:
@@ -60,7 +62,7 @@ def check_dataclasses(path: Path, tree: ast.Module, lines: Sequence[str]) -> lis
         for deco in node.decorator_list:
             if _name(deco) != 'dataclass' or _is_frozen(deco):
                 continue
-            if _marked_mutable(lines, deco.lineno, node.lineno):
+            if _marked(MUTABLE_MARKER, lines, deco.lineno, node.lineno):
                 continue
             message = f'@dataclass `{node.name}` is mutable; use frozen=True or mark it `{MUTABLE_MARKER}: <why>`'
             findings.append(Finding(path, deco.lineno, deco.col_offset + 1, 'GATE002', message))
@@ -105,17 +107,22 @@ def _broad_suppress(tree: ast.Module) -> Iterable[ast.Call]:
             yield node
 
 
-def check_swallowed_errors(path: Path, tree: ast.Module) -> list[Finding]:
-    """A broad except (or suppress(Exception)) that does not re-raise hides every failure."""
+def check_swallowed_errors(path: Path, tree: ast.Module, lines: Sequence[str] = ()) -> list[Finding]:
+    """A broad except (or suppress(Exception)) that does not re-raise hides every failure.
+
+    A deliberate one, such as the guard that keeps one bad item from aborting a
+    batch, is marked `# gate: catch-all: <why>` on its own line.
+    """
     handlers = [
         Finding(
             path,
             h.lineno,
             h.col_offset + 1,
             'GATE006',
-            'broad except swallows the error; catch the specific exception or re-raise',
+            f'broad except swallows the error; catch the specific exception, re-raise, or mark it `{CATCH_ALL_MARKER}: <why>`',
         )
         for h in _swallowing_handlers(tree)
+        if not _marked(CATCH_ALL_MARKER, lines, h.lineno)
     ]
     suppressors = [
         Finding(
@@ -126,6 +133,7 @@ def check_swallowed_errors(path: Path, tree: ast.Module) -> list[Finding]:
             'suppress(Exception) swallows every error; name the specific exception',
         )
         for c in _broad_suppress(tree)
+        if not _marked(CATCH_ALL_MARKER, lines, c.lineno)
     ]
     return handlers + suppressors
 
@@ -137,4 +145,8 @@ def check_source(path: Path, source: str) -> list[Finding]:
         tree = ast.parse(source, filename=str(path))
     except SyntaxError:
         return found  # ruff reports the syntax error itself
-    return [*found, *check_dataclasses(path, tree, source.splitlines()), *check_swallowed_errors(path, tree)]
+    return [
+        *found,
+        *check_dataclasses(path, tree, source.splitlines()),
+        *check_swallowed_errors(path, tree, source.splitlines()),
+    ]
