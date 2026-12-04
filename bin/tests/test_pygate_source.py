@@ -120,6 +120,14 @@ def test_marked_catch_all_passes() -> None:
     assert codes(check_swallowed_errors(PATH, ast.parse(unmarked), unmarked.splitlines())) == ['GATE006']
 
 
+def test_catch_all_marker_on_the_comment_line_below_passes() -> None:
+    # A long reason on the except line makes ruff format wrap the clause.
+    text = 'try:\n    run()\nexcept Exception as exc:\n    # gate: catch-all: one bad call must not abort a batch\n    record(exc)\n'
+    assert check_swallowed_errors(PATH, ast.parse(text), text.splitlines()) == []
+    later = 'try:\n    run()\nexcept Exception as exc:\n    record(exc)\n    # gate: catch-all: too late\n'
+    assert codes(check_swallowed_errors(PATH, ast.parse(later), later.splitlines())) == ['GATE006']
+
+
 def test_specific_except_passes() -> None:
     text = """
         try:
