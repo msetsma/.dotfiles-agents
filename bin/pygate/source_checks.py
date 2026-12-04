@@ -111,7 +111,8 @@ def check_swallowed_errors(path: Path, tree: ast.Module, lines: Sequence[str] = 
     """A broad except (or suppress(Exception)) that does not re-raise hides every failure.
 
     A deliberate one, such as the guard that keeps one bad item from aborting a
-    batch, is marked `# gate: catch-all: <why>` on its own line.
+    batch, is marked `# gate: catch-all: <why>` on the except line or on a
+    comment line between it and the handler's first statement.
     """
     handlers = [
         Finding(
@@ -122,7 +123,7 @@ def check_swallowed_errors(path: Path, tree: ast.Module, lines: Sequence[str] = 
             f'broad except swallows the error; catch the specific exception, re-raise, or mark it `{CATCH_ALL_MARKER}: <why>`',
         )
         for h in _swallowing_handlers(tree)
-        if not _marked(CATCH_ALL_MARKER, lines, h.lineno)
+        if not _marked(CATCH_ALL_MARKER, lines, *range(h.lineno, h.body[0].lineno))
     ]
     suppressors = [
         Finding(
