@@ -14,7 +14,8 @@ ruff's rules, then
   GATE003  dead code: vulture finds no use outside tests (pygate/dead_code.py)
   GATE004  type error reported by ty (unresolved imports ignored)
   GATE005  type-check suppression comment (`# type: ignore`, `# ty: ignore`)
-  GATE006  broad except, or suppress(Exception), that does not re-raise
+  GATE006  broad except, or suppress(Exception), that does not re-raise; mark a
+           deliberate one with `# gate: catch-all: <why>` on its line
   GATE007  not formatted (only with --format-check)
 
 Only findings the change introduced are reported: pre-existing ones in the
