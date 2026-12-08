@@ -25,3 +25,10 @@ HUMAN_EMAIL        = "38572013+msetsma@users.noreply.github.com"
 manager = "git"
 repo    = "msetsma/notes-mcp"
 path    = "${AGENT_HOME}/vendor/notes-mcp"
+
+# One shared copy on 127.0.0.1 (launchd agent local.mcp.notes) for Claude Code
+# and opencode; Claude Desktop keeps its own stdio copy. Writes serialize on
+# the vault's .git/notes-mcp.lock across processes and threads.
+[serve]
+port = 8103
+args = ["--transport", "http", "--port", "8103"]

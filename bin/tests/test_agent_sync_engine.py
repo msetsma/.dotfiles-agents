@@ -8,16 +8,17 @@ Run with: uv run --with pytest --with tomlkit pytest bin/tests/test_agent_sync_e
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import jsonc
 import pytest
 from agent_sync import warn_unsupported
-from agentsync import common
-from agentsync.catalog import load_retired
+from agentsync import common, serve as serve_mod
+from agentsync.catalog import load_retired, load_serve
 from agentsync.common import build_context, expand, load_toml, read_json_config
 from agentsync.hooks import r_hook_claude_code, sync_hooks
-from agentsync.mcp import sync_codex_mcp, sync_json_mcp
+from agentsync.mcp import render, sync_codex_mcp, sync_json_mcp
 
 
 @pytest.fixture(autouse=True)
@@ -339,3 +340,119 @@ def test_load_retired_expands_vars_and_defaults_missing_kinds(tmp_path: Path) ->
     assert retired['hook_commands'] == ['/a/bin/c ${OTHER}']
     assert retired['mcp'] == []
     assert retired['instructions'] == []
+
+
+# --------------------------------------------------------------------------- #
+# [serve]: shared servers over localhost HTTP
+# --------------------------------------------------------------------------- #
+SERVE_CTX = {'HOME': '/h', 'SERVE_PATH': '/h/.local/bin:/usr/bin', 'MCP_SERVE_TOKEN': 'tok'}
+
+
+def served(name: str = 'notes', port: int = 8103, clients: list[str] | None = None) -> dict:
+    clients = clients or ['opencode', 'claude-code', 'claude-desktop']
+    raw = {'clients': clients, 'serve': {'port': port, 'args': ['--transport', 'http', '--port', str(port)]}}
+    srv = {
+        'name': name,
+        'kind': 'local',
+        'command': '/bin/uv',
+        'args': ['run', 'x'],
+        'env': {'V': '1'},
+        'clients': clients,
+    }
+    srv['serve'] = load_serve(Path(f'{name}.toml'), raw, srv['env'], SERVE_CTX)
+    return srv
+
+
+def test_served_server_renders_http_for_claude_code_and_opencode_only() -> None:
+    srv = served()
+    auth = {'Authorization': 'Bearer tok'}
+    url = 'http://127.0.0.1:8103/mcp'
+    assert render(srv, {'style': 'claude-code'}, 'claude-code') == {'type': 'http', 'url': url, 'headers': auth}
+    assert render(srv, {'style': 'opencode'}, 'opencode') == {'type': 'remote', 'url': url, 'headers': auth}
+    desktop = render(srv, {'style': 'claude-desktop'}, 'claude-desktop')
+    assert desktop['command'] == '/bin/uv'
+    assert 'url' not in desktop
+
+
+def test_serve_clients_limits_who_gets_the_url() -> None:
+    srv = served()
+    srv['serve']['clients'] = ['opencode']
+    assert render(srv, {'style': 'claude-code'}, 'claude-code')['type'] == 'stdio'
+
+
+def test_plist_has_args_env_path_port_and_token(tmp_path: Path) -> None:
+    import plistlib
+
+    doc = plistlib.loads(serve_mod.render_plist(served(), tmp_path))
+    assert doc['Label'] == 'local.mcp.notes'
+    assert doc['ProgramArguments'] == ['/bin/uv', 'run', 'x', '--transport', 'http', '--port', '8103']
+    assert doc['EnvironmentVariables'] == {
+        'HOME': '/h',
+        'PATH': '/h/.local/bin:/usr/bin',
+        'V': '1',
+        'MCP_BEARER_TOKEN': 'tok',
+    }
+    assert doc['KeepAlive'] is True
+    assert doc['StandardErrorPath'] == str(tmp_path / 'notes.err.log')
+
+
+@pytest.mark.parametrize('port', [8181, 8100, 8200, '8103', True])
+def test_serve_rejects_bad_or_taken_port(port: object) -> None:
+    with pytest.raises(SystemExit):
+        load_serve(Path('x.toml'), {'serve': {'port': port}}, {}, SERVE_CTX)
+
+
+def test_serve_without_token_dies(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        load_serve(Path('x.toml'), {'serve': {'port': 8101}}, {}, {**SERVE_CTX, 'MCP_SERVE_TOKEN': ''})
+    assert 'MCP_SERVE_TOKEN' in capsys.readouterr().err
+
+
+def test_duplicate_serve_port_dies() -> None:
+    from agentsync.catalog import _check_ports
+
+    with pytest.raises(SystemExit):
+        _check_ports({'a': served('a', 8101), 'b': served('b', 8101)})
+
+
+@pytest.fixture
+def launchctl(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ...]]:
+    calls: list[tuple[str, ...]] = []
+
+    def fake(*args: str) -> bool:
+        calls.append(args)
+        return True
+
+    monkeypatch.setattr(serve_mod, '_launchctl', fake)
+    return calls
+
+
+def test_sync_serve_writes_loads_is_idempotent_and_unserve_removes(
+    tmp_path: Path, launchctl: list[tuple[str, ...]]
+) -> None:
+    agents, logs = tmp_path / 'LaunchAgents', tmp_path / 'logs'
+    agents.mkdir()
+    (agents / 'local.qmd.notes.plist').write_text('not ours')
+    mcp = {'notes': served(), 'plain': {'name': 'plain', 'kind': 'local'}}
+    assert serve_mod.sync_serve(mcp, agents, logs)
+    plist = agents / 'local.mcp.notes.plist'
+    assert plist.stat().st_mode & 0o777 == 0o600
+    assert any(c[0] == 'bootstrap' and c[-1] == str(plist) for c in launchctl)
+
+    launchctl.clear()
+    assert not serve_mod.sync_serve(mcp, agents, logs)
+    assert all(c[0] == 'print' for c in launchctl)
+
+    assert serve_mod.sync_serve({'plain': mcp['plain']}, agents, logs)
+    assert not plist.exists()
+    assert ('bootout', f'gui/{os.getuid()}/local.mcp.notes') in launchctl
+    assert (agents / 'local.qmd.notes.plist').exists()
+
+
+def test_sync_serve_dry_run_touches_nothing(
+    tmp_path: Path, launchctl: list[tuple[str, ...]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(common.CONFIG, 'dry_run', True)
+    assert serve_mod.sync_serve({'notes': served()}, tmp_path, tmp_path / 'logs')
+    assert list(tmp_path.iterdir()) == []
+    assert all(c[0] == 'print' for c in launchctl)

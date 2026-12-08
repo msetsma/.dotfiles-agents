@@ -18,3 +18,9 @@ TEAMS_BROWSER_BROWSER = "safari"
 manager = "git"
 repo    = "msetsma/teams-mcp"
 path    = "${AGENT_HOME}/vendor/teams-mcp"
+
+# One shared copy on 127.0.0.1 (launchd agent local.mcp.teams-browser) for
+# Claude Code and opencode; Claude Desktop keeps its own stdio copy.
+[serve]
+port = 8101
+args = ["--transport", "http", "--port", "8101"]

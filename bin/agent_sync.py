@@ -3,7 +3,9 @@
 
 Single source of truth
 ----------------------
-  catalog/mcp/*.toml   one file per MCP server (custom + third-party)
+  catalog/mcp/*.toml   one file per MCP server (custom + third-party); a
+                       [serve] block runs it once as a launchd LaunchAgent on
+                       127.0.0.1 and points clients at its URL (bin/agentsync/serve.py)
   catalog/skills/*.toml    one file per skill (content in catalog/skills/<name>/)
   catalog/plugins/*.toml   one file per plugin (content in catalog/plugins/<name>.ts)
   catalog/hooks/*.toml     one file per event hook
@@ -56,6 +58,7 @@ from agentsync.instructions import sync_instructions
 from agentsync.mcp import MCP_SYNCERS, mcp_client_kind, render
 from agentsync.packages import sync_packages
 from agentsync.plugins import sync_plugins
+from agentsync.serve import sync_serve
 from agentsync.skills import sync_skills
 
 
@@ -123,7 +126,8 @@ def main() -> int:
         die(f'unknown client(s): {", ".join(unknown)}')
 
     warn_unsupported(clients, catalogs, selected)
-    dirty_any = False
+    # Served servers first, so clients pointed at a URL find it listening.
+    dirty_any = sync_serve(catalogs['mcp']) if sys.platform == 'darwin' else False
     for client in selected:
         dirty_any |= sync_client(client, clients[client], catalogs, retired)
     log.info('')

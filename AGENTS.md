@@ -53,7 +53,15 @@ the server README is the detail.
   `uv run --directory <dir> ...`, so no global install is needed. (Exception:
   `entra-mcp` is uv-tool-installed because it also ships a daily-use CLI; see
   the launch commands below.)
-- **stdio transport.** Agents launch the process; nothing listens on a port.
+- **stdio transport by default.** Agents launch the process; nothing listens
+  on a port. A server that many sessions should share gets a `[serve]` block
+  instead: sync runs it once as a launchd LaunchAgent (`local.mcp.<name>`) on
+  `127.0.0.1:<port>` over streamable HTTP, and Claude Code and opencode
+  connect to the URL (Claude Desktop and Codex keep stdio). The server must
+  accept `--transport http --port N`, bind 127.0.0.1 only, and reject any
+  request without `Authorization: Bearer $MCP_BEARER_TOKEN`. Ports are
+  8101-8199, minus 8181 (qmd). After pulling new server code, run
+  `make serve-restart`.
 - **Read-only by default.** Annotate tools with
   `ToolAnnotations(read_only_hint=True, ...)` so clients can skip confirmation.
   Any write tool must be called out explicitly in the server README.
