@@ -3,6 +3,7 @@ profile selection and ``retired.toml``."""
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from agent_profile import deep_merge, is_selected, split_command
@@ -23,6 +24,7 @@ __all__ = [
     'load_plugins',
     'load_raw',
     'load_retired',
+    'load_serve',
     'load_skills',
 ]
 
@@ -35,6 +37,50 @@ def load_raw(path: Path, kind: str, local: dict) -> dict:
     raw = load_toml(path)
     override = local.get(kind, {}).get(raw['name'], {})
     return deep_merge(raw, override) if override else raw
+
+
+# [serve] ports: 127.0.0.1 only, within this range, never a reserved one.
+SERVE_PORTS = range(8101, 8200)
+RESERVED_PORTS = {8181: 'qmd mcp --http (local.qmd.notes)'}
+# launchd is macOS-only; elsewhere [serve] is ignored and servers stay stdio.
+SERVE_PLATFORM = sys.platform == 'darwin'
+
+
+def load_serve(path: Path, raw: dict, env: dict, ctx: dict) -> dict:
+    """A server's ``[serve]`` block: the LaunchAgent env and the URL clients get."""
+    serve = raw['serve']
+    if serve.get('mode', 'native') != 'native':
+        die(f'{path.name}: [serve] mode {serve["mode"]!r} is not supported yet; only "native"')
+    port = serve.get('port')
+    if not isinstance(port, int) or isinstance(port, bool) or port not in SERVE_PORTS:
+        die(f'{path.name}: [serve] port must be an integer in {SERVE_PORTS.start}-{SERVE_PORTS.stop - 1}, got {port!r}')
+    if port in RESERVED_PORTS:
+        die(f'{path.name}: [serve] port {port} is taken by {RESERVED_PORTS[port]}')
+    token = ctx.get('MCP_SERVE_TOKEN')
+    if not token:
+        die(
+            f'{path.name}: [serve] needs MCP_SERVE_TOKEN under [vars] in catalog/local.toml; generate one with '
+            "python3 -c 'import secrets; print(secrets.token_urlsafe(32))'"
+        )
+    return {
+        'port': port,
+        'url': f'http://127.0.0.1:{port}{serve.get("path", "/mcp")}',
+        'args': [expand(a, ctx) for a in serve.get('args', [])],
+        'clients': list(serve.get('clients', raw.get('clients', []))),
+        'headers': {'Authorization': f'Bearer {token}'},
+        # launchd starts with a near-empty env: bare uv/npx/node need PATH, az needs HOME.
+        'env': {'HOME': ctx['HOME'], 'PATH': ctx['SERVE_PATH'], **env, 'MCP_BEARER_TOKEN': token},
+    }
+
+
+def _check_ports(mcp: dict) -> None:
+    seen: dict[int, str] = {}
+    for name, srv in mcp.items():
+        if srv.get('serve'):
+            port = srv['serve']['port']
+            if port in seen:
+                die(f'[serve] port {port} is used by both {seen[port]!r} and {name!r}')
+            seen[port] = name
 
 
 def load_mcp(ctx: dict, local: dict) -> dict:
@@ -64,6 +110,8 @@ def load_mcp(ctx: dict, local: dict) -> dict:
                 ref = pkg.get('ref') or 'latest'
                 token = f'{pkg["name"]}@{ref}'
                 srv['args'] = [a.replace('{{package}}', token) for a in srv['args']]
+            if 'serve' in raw and SERVE_PLATFORM:
+                srv['serve'] = load_serve(path, raw, srv['env'], ctx)
         elif kind == 'remote':
             remote = raw['remote']
             srv['url'] = expand(remote['url'], ctx)
@@ -71,6 +119,7 @@ def load_mcp(ctx: dict, local: dict) -> dict:
         else:
             die(f'{path.name}: unknown kind {kind!r}')
         mcp[name] = srv
+    _check_ports(mcp)
     return mcp
 
 

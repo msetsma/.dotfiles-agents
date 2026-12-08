@@ -1,5 +1,5 @@
 # .dotfiles-agents task runner
-.PHONY: help sync agent-sync agent-check agent-outdated agent-update githooks
+.PHONY: help sync agent-sync agent-check agent-outdated agent-update githooks serve-restart
 
 help: ## list targets
 	@printf "\nUsage: make <target>\n\nTargets:\n\n"
@@ -21,3 +21,8 @@ agent-update: ## apply updates, then re-sync
 
 githooks: ## use githooks/ as the global git hooks dir (Python gate on every commit)
 	git config --global core.hooksPath "$(CURDIR)/githooks"
+
+serve-restart: ## restart every served MCP server (after a code update)
+	@for p in $$HOME/Library/LaunchAgents/local.mcp.*.plist; do \
+	  [ -e "$$p" ] || continue; l=$$(basename "$$p" .plist); \
+	  echo "restart $$l"; launchctl kickstart -k "gui/$$(id -u)/$$l"; done

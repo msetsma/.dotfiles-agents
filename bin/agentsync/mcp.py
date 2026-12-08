@@ -23,7 +23,7 @@ from .common import (
 )
 
 
-__all__ = ['MCP_SYNCERS', 'RENDERERS', 'mcp_client_kind', 'render', 'sync_codex_mcp', 'sync_json_mcp']
+__all__ = ['HTTP_STYLES', 'MCP_SYNCERS', 'RENDERERS', 'mcp_client_kind', 'render', 'sync_codex_mcp', 'sync_json_mcp']
 
 
 # --------------------------------------------------------------------------- #
@@ -75,7 +75,16 @@ def r_codex(srv: dict, cli: dict) -> dict:
 RENDERERS = {'opencode': r_opencode, 'claude-code': r_claude_code, 'claude-desktop': r_claude_desktop, 'codex': r_codex}
 
 
+# Styles that get a served server's URL. Claude Desktop skips URL entries in
+# claude_desktop_config.json ("only takes servers that Claude starts with a
+# command"), and the Codex merge drops remote servers, so both keep stdio.
+HTTP_STYLES = frozenset({'claude-code', 'opencode'})
+
+
 def render(srv: dict, cli: dict, client: str) -> dict:
+    serve = srv.get('serve')
+    if serve and cli['style'] in HTTP_STYLES and client in serve['clients']:
+        srv = {**srv, 'kind': 'remote', 'url': serve['url'], 'headers': serve['headers']}
     out = RENDERERS[cli['style']](srv, cli)
     out.update(srv.get('extra', {}).get(client, {}))
     return out

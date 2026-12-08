@@ -8,6 +8,11 @@
 # Azure DevOps organization slug used by the azure-devops server.
 ADO_ORG = "your-ado-org"
 
+# Bearer token every [serve] server requires (macOS). Sync puts it in each
+# LaunchAgent's env and in the clients' Authorization header. Generate one per
+# machine: python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
+# MCP_SERVE_TOKEN = "..."
+
 # Repo checkout path on Windows. Use forward slashes: hook commands run under
 # bash, which reads backslashes as escapes.
 # AGENT_HOME = "C:/Users/<you>/.dotfiles-agents"
