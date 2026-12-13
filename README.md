@@ -203,6 +203,7 @@ and `catalog/local.toml`.
 | `demo-gif` | Claude Code | `macos` | Records a terminal demo GIF with vhs from an isolated, offline tape, then pulls frames out to check it (`bin/demo-gif`) |
 | `watch-capture` | Claude Code | `personal` | Adds or updates a watch in the private Obsidian watch collection: exact reference, sourced specs, dated prices, a normalized image, brand and movement links |
 | `python-review` | Claude Code | | Checklist for the Python judgement calls the gate cannot enforce: immutability, composition, records over threaded values, output-diffed refactors, dead-code checks before deleting |
+| `t3-project-icons` | Claude Code | | Generates small square icons for T3 Code projects (local and linked machines) with interactive repo, style, model, preview, and optional `README.md` updates |
 | `example-skill` | Claude Code | | Template: placeholder skill proving the skills pipeline |
 
 ### Hooks
