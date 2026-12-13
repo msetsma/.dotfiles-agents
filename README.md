@@ -1,3 +1,5 @@
+<p><img src="docs/icon.png" alt="Dotfiles Agents icon" width="96" /></p>
+
 # Agent configs: MCP servers, skills, plugins, hooks, instructions & pi packages
 
 [![License: Apache-2.0](https://img.shields.io/github/license/msetsma/.dotfiles-agents?style=flat-square)](https://github.com/msetsma/.dotfiles-agents/blob/main/LICENSE) [![Last commit](https://img.shields.io/github/last-commit/msetsma/.dotfiles-agents?style=flat-square)](https://github.com/msetsma/.dotfiles-agents/commits/main)
