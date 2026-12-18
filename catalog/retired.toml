@@ -14,9 +14,9 @@
 #   hook_commands exact shell commands of retired hooks (scrubbed from the
 #                 managed event maps)
 
-mcp           = ["notion", "m365-local", "obscura", "playwright", "spotify", "iMCP"]
+mcp           = ["notion", "m365-local", "obscura", "playwright", "spotify", "iMCP", "solidcraft", "solidcraft-live"]
 skills        = ["demo-gif", "example-skill", "peek"]
-plugins       = ["context-mode", "caveman", "ponytail", "prismantis", "frontend-design", "pstack"]
+plugins       = ["context-mode", "caveman", "ponytail", "prismantis", "frontend-design", "pstack", "context7"]
 instructions  = []
 # Whole pi package set retired (clean slate).
 packages      = [
@@ -41,6 +41,7 @@ hook_commands = [
   # Cache self-heal hook the context-mode plugin deployed for itself.
   '''node "C:/Users/2015m/.claude/hooks/context-mode-cache-heal.mjs"''',
   '''node "/Users/msetsma/.claude/hooks/context-mode-cache-heal.mjs"''',
+  '''"C:/Program Files/nodejs/node.exe" 'C:\Users\2015m\.codex\hooks\context-mode-cache-heal.mjs'''',
   # herdr agent-state hooks (Claude Code, Codex): herdr is no longer used.
   '''bash '${HOME}/.claude/hooks/herdr-agent-state.sh' session''',
   '''bash '${HOME}/.codex/herdr-agent-state.sh' session''',

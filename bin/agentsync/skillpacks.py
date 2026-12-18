@@ -24,7 +24,7 @@ from .catalog import load_catalogs
 from .common import CONFIG, die, load_toml, report, warn
 
 
-__all__ = ['Drift', 'Pack', 'PackUpdate', 'load_pack_targets', 'pack_drift', 'sync_skillpacks']
+__all__ = ['Drift', 'Pack', 'PackUpdate', 'installed_skills', 'load_pack_targets', 'pack_drift', 'sync_skillpacks']
 
 SKILL_FILE = 'SKILL.md'
 
@@ -101,7 +101,7 @@ def _lock_path() -> Path:
     return Path(state) / 'skills' / '.skill-lock.json' if state else Path.home() / '.agents' / '.skill-lock.json'
 
 
-def _installed(pack: Pack) -> dict[str, str]:
+def installed_skills(pack: Pack) -> dict[str, str]:
     """Skill name -> git tree hash, for the lock entries that came from this pack."""
     path = _lock_path()
     if not path.is_file():
@@ -147,7 +147,7 @@ def pack_drift(pack: Pack, url: str | None = None) -> Drift | None:
     published = _published(url or f'https://github.com/{pack.repo}.git', pack.ref)
     if not published:
         return None
-    installed = _installed(pack)
+    installed = installed_skills(pack)
     return Drift(
         new=tuple(sorted(published.keys() - installed.keys())),
         changed=tuple(sorted(n for n, tree in installed.items() if n in published and published[n] != tree)),
@@ -183,7 +183,7 @@ def sync_skillpacks(client: str, cli: Mapping, packs: Mapping[str, Mapping]) -> 
     """Install each pack the client lacks, or has only some of. Updates are agent-update's job."""
     base = Path(cli['path']).expanduser()
     wanted = {name: Pack.from_item(item) for name, item in packs.items() if client in item['clients']}
-    installed = {name: _installed(pack) for name, pack in wanted.items()}
+    installed = {name: installed_skills(pack) for name, pack in wanted.items()}
     present = {name: [s for s in skills if (base / s / SKILL_FILE).is_file()] for name, skills in installed.items()}
     added = sorted(name for name in wanted if not present[name])
     changed = sorted(name for name in wanted if present[name] and len(present[name]) < len(installed[name]))

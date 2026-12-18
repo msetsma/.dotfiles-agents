@@ -113,6 +113,11 @@ Alongside servers, the catalog owns six more kinds:
 The `python-clean` gate is the worked example: a Claude Code hook plus an
 opencode plugin over `bin/clean-python`.
 
+`make agent-check` also lists items installed outside the catalog. Give each one a
+catalog entry, retire it, or allow it with a reason in `catalog/external.toml`
+(README "Unmanaged items"). A server for a few projects only is added to them in
+T3 Code, not to the catalog (README "Project-only servers").
+
 `catalog/clients.toml` declares a `[<client>.<kind>]` block for each kind a
 client supports; a kind with no block is skipped for that client, and sync
 warns when a catalog item lists such a client. A JSON/JSONC client config that
