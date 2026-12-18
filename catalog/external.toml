@@ -1,0 +1,20 @@
+# Installed items the catalog leaves alone on purpose, so `make agent-check` does
+# not list them as unmanaged. Machine-specific ones go in catalog/local.toml,
+# under the same [[allow]] tables.
+#
+#   client  a client in clients.toml
+#   kind    mcp / skills / plugins / marketplaces / hooks / packages / extensions
+#   names   shell-style patterns (a hook's name is its command)
+#   reason  which app owns it, or why it stays
+
+[[allow]]
+client = "codex"
+kind   = "plugins"
+names  = ["*@openai-bundled", "*@openai-primary-runtime"]
+reason = "ships with Codex"
+
+[[allow]]
+client = "codex"
+kind   = "marketplaces"
+names  = ["openai-bundled", "openai-primary-runtime"]
+reason = "ships with Codex"

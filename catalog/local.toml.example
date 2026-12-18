@@ -46,8 +46,15 @@ ADO_ORG = "your-ado-org"
 
 # Deep-merged over catalog/<kind>/<name>.toml (mcp, skills, plugins, hooks,
 # instructions).
-# [mcp.solidcraft]
+# [mcp.notes]
 # clients = ["claude-code", "claude-desktop"]
 #
 # [mcp.notes.env]
 # VAULT_PATH = "C:/Users/me/vault"
+
+# Items another app owns on this machine only; see catalog/external.toml.
+# [[allow]]
+# client = "claude-code"
+# kind   = "mcp"
+# names  = ["some-server"]
+# reason = "registered by its own app"

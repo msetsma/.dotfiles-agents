@@ -79,7 +79,7 @@ Check each server with `--help` before choosing a mode. Do not guess flags.
 | azure-devops | check | `@azure-devops/mcp --help`. Otherwise proxy. `-a azcli` needs `HOME`. Replace `npx -y` in the plist with a pinned install so launchd restarts don't hit npm every time. |
 | databricks, apple-mail | proxy or native | Lower priority. Do these after the first batch works. |
 | browser (obscura-facade) | keep stdio | Holds one browser and a storage state per session. Sharing it means sessions fight over tabs. |
-| iMCP, solidcraft, github | keep as is | iMCP is a thin client of the app, solidcraft is off on this Mac, github is already remote. |
+| iMCP, github | keep as is | iMCP is a thin client of the app, github is already remote. |
 
 Native servers: in each server repo, add a `--transport {stdio,http}` and `--port` option
 (FastMCP: `mcp.run(transport="streamable-http", host="127.0.0.1", port=...)`). Keep stdio

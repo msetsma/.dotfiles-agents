@@ -15,6 +15,7 @@ Single source of truth
   catalog/clients.toml     where each agent keeps each kind, and how it spells it
   catalog/paths.toml       machine-specific command paths + variables
   catalog/retired.toml     resources to scrub from every client
+  catalog/external.toml    items other apps own, left out of the unmanaged report
   catalog/local.toml       untracked per-machine overrides + [profile] selection
                            (see bin/agent_profile.py)
 
@@ -32,6 +33,9 @@ The engine lives in ``bin/agentsync/``, one module per resource kind (catalog
 loading, mcp, skills, skillpacks, plugins, marketplace, hooks, instructions, packages) over
 shared helpers in ``common``. This script is the entry point: it loads the
 catalog and runs each client's syncers.
+
+A dry run also lists what is installed in a client but not in the catalog
+(``agentsync/unmanaged.py``); a real sync prints only how many there are.
 
 Usage
 -----
@@ -62,6 +66,7 @@ from agentsync.plugins import sync_plugins
 from agentsync.serve import sync_serve
 from agentsync.skillpacks import sync_skillpacks
 from agentsync.skills import sync_skills
+from agentsync.unmanaged import Found, find_unmanaged, load_allowed
 
 
 __all__ = ['main', 'sync_client', 'warn_unsupported']
@@ -107,6 +112,19 @@ def warn_unsupported(clients: dict, catalogs: dict, selected: list[str]) -> None
                     warn(f'{kind} {name!r} lists {client}, which has no [{client}.{kind}] block; skipped')
 
 
+def report_unmanaged(found: list[Found]) -> None:
+    """The full list on a dry run; after a real sync, only a count."""
+    if not found:
+        return
+    if not CONFIG.dry_run:
+        log.info('%d unmanaged item(s); `make agent-check` lists them', len(found))
+        return
+    log.info('')
+    log.info('not in the catalog (add it, retire it, or allow it in catalog/external.toml):')
+    for item in found:
+        log.info('  ? [%s] %s: %s', item.client, item.kind, item.name)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description='Sync the agent catalog into client configs.')
     ap.add_argument('--dry-run', action='store_true', help='show changes, write nothing')
@@ -121,6 +139,7 @@ def main() -> int:
     catalogs = load_catalogs(ctx, local, profile)
     clients = deep_merge(load_toml(common.CATALOG / 'clients.toml'), local.get('clients', {}))
     retired = load_retired(common.CATALOG / 'retired.toml', ctx)
+    allowed = load_allowed(local)
 
     wanted = profile.get('clients')
     requested = args.client or (wanted if isinstance(wanted, list) else [])
@@ -134,6 +153,7 @@ def main() -> int:
     dirty_any = sync_serve(catalogs['mcp']) if sys.platform == 'darwin' else False
     for client in selected:
         dirty_any |= sync_client(client, clients[client], catalogs, retired)
+    report_unmanaged(find_unmanaged({c: clients[c] for c in selected}, catalogs, retired, allowed))
     log.info('')
     if CONFIG.dry_run:
         log.info('dry-run complete - nothing written')

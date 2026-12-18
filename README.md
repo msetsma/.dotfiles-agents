@@ -20,7 +20,7 @@ make               # list targets (same as `make help`)
 # the server repos are private: clone with the personal key (see below)
 export GIT_SSH_COMMAND="ssh -F /dev/null -i ~/.ssh/id_ed25519_personal -o IdentitiesOnly=yes -o HostName=ssh.github.com -p 443"
 make agent-update  # clone the custom MCP server repos into vendor/
-make agent-check   # dry-run
+make agent-check   # dry-run, plus what is installed outside the catalog
 make sync          # render + merge into every agent
 
 # one time: entra-mcp runs as a uv tool that also ships the `entra` CLI
@@ -53,6 +53,7 @@ from the includeIf on their own.
 │   ├── packages/*.toml     # pi packages (directory created with the first one)
 │   ├── clients.toml        # where each agent keeps each kind
 │   ├── paths.toml          # primary-machine commands + ${VARS}
+│   ├── external.toml       # items other apps own, left out of the unmanaged report
 │   ├── local.toml          # untracked per-machine overrides (see local.toml.example)
 │   └── retired.toml        # resources to scrub from every client
 ├── bin/                    # agent-sync, agent-update, clean-python (+ python_gate.py)
@@ -161,6 +162,47 @@ catalog/skillpacks/<name>.toml   # GitHub repo + branch of skills
 The [Inventory](#inventory) lists every skill, skill pack, hook, plugin and instruction;
 `hooks/example-hook.toml` is a template.
 
+## Unmanaged items
+
+`make agent-check` ends with a list of what is installed in a synced client but
+does not come from the catalog: MCP servers, skills, plugins, marketplaces,
+hooks, pi packages and pi extensions. `make sync` prints only the count. Nothing
+is removed automatically. For each item, pick one:
+
+- **Manage it**: add a catalog entry.
+- **Remove it**: add it to `catalog/retired.toml`. Sync does not delete skill
+  folders, opencode plugin files, pi extensions, leftover marketplaces or Codex
+  plugins, so remove those by hand.
+- **Allow it**: add an `[[allow]]` table with a `reason` to
+  [`catalog/external.toml`](catalog/external.toml), or to `catalog/local.toml`
+  when it applies to one machine.
+
+## Project-only servers
+
+A server needed in a few projects is not in the catalog, which is global. Add it
+to those projects in T3 Code, which passes it to every provider in their threads.
+`solidcraft` works this way, on the CAD projects of the Windows box. It is listed
+under `mcp` in `retired.toml`, so sync removes the global entries that
+`solidcraft-cli mcp setup` writes.
+
+In a thread of the project, ask the agent: "Add SolidCraft to this T3 project, as
+the README of `~/.dotfiles-agents` describes." It uses `t3_mcp_server_update` with:
+
+```json
+{
+  "command": "C:/Program Files/SolidCraft/solidcraft-cli.exe",
+  "args": ["mcp", "--connect", "127.0.0.1:27878", "--allow-path", "<project folder>"]
+}
+```
+
+New threads of the project get the tools. They drive the app, so start it with
+`solidcraft --control 27878`. For plain `claude` in a terminal, run this in the
+project folder:
+
+```sh
+claude mcp add --scope local solidcraft -- "C:/Program Files/SolidCraft/solidcraft-cli.exe" mcp --connect 127.0.0.1:27878 --allow-path "<project folder>"
+```
+
 ## Shared servers
 
 Every agent session starts its own stdio copy of every local MCP server. A
@@ -221,7 +263,7 @@ and `catalog/local.toml`.
 | `azure`                                      | external | `npx @azure/mcp@latest server start`                                    | opencode, Claude Code, Claude Desktop        |      |
 | `azure-devops`                               | external | `npx @azure-devops/mcp@latest ${ADO_ORG} -a azcli`                      | opencode, Claude Code, Claude Desktop        |      |
 | `github`                                     | external | remote `api.githubcopilot.com/mcp/`                                     | opencode, Claude Code                        |      |
-| `solidcraft`                                 | external | `solidcraft-cli mcp` (ships with the SolidCraft app)                    | Claude Code, Claude Desktop (Windows box only, via `local.toml`) |      |
+| `context7`                                   | external | `npx @upstash/context7-mcp@latest`                                      | Claude Code, Codex |      |
 
 </details>
 
@@ -264,7 +306,6 @@ and `catalog/local.toml`.
 
 | Plugin | Marketplace | What it does |
 |---|---|---|
-| `context7` | [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) | Context7 MCP server for current library docs |
 | `style` | [`mods/`](mods/) (msetsma-mods) | Restyles Claude Code's UI from a `/style` pane; keep first among mods in `enabledPlugins` |
 | `sidebar` | [`mods/`](mods/) (msetsma-mods) | `/sidebar` pane: usage, cost, git, todos, subagents, MCP servers, tool activity |
 
@@ -381,7 +422,7 @@ npx = ["cmd", "/c", "npx"]                         # list = command + arg prefix
 path        = "~/AppData/Roaming/Claude/claude_desktop_config.json"
 inject_path = ""
 
-[mcp.solidcraft]                                   # over catalog/mcp/solidcraft.toml
+[mcp.notes]                                        # over catalog/mcp/notes.toml
 clients = ["claude-code", "claude-desktop"]
 ```
 
@@ -465,7 +506,8 @@ default branch), and `manual (not tracked)`.
    `clients = ["pi"]`) instead of running `pi install`.
 5. **Skill pack**: add `catalog/skillpacks/<name>.toml` (`repo`, `ref`, `clients`)
    instead of running `npx skills add`.
-6. **Retire**: add the name (for hooks the command, for packages the source) to `catalog/retired.toml`.
-7. `make agent-check`, then `make sync`.
-8. Add or update the resource's row in the [Inventory](#inventory) tables
+6. **Allow**: for something another app installs, see [Unmanaged items](#unmanaged-items).
+7. **Retire**: add the name (for hooks the command, for packages the source) to `catalog/retired.toml`.
+8. `make agent-check`, then `make sync`.
+9. Add or update the resource's row in the [Inventory](#inventory) tables
    above: every server, skill, skill pack, plugin, hook, instruction and package has one.

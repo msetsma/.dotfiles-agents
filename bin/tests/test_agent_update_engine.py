@@ -11,7 +11,6 @@ from __future__ import annotations
 import importlib.util
 import subprocess
 import sys
-import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
@@ -448,11 +447,6 @@ def test_manual_manager_is_reported(up: ModuleType) -> None:
     status = up.server_status(server(up, {'manager': 'manual'}, name='s'), up.Check(fetch=False))
     assert status == up.Status('manual (not tracked)')
     assert status.updates == ()
-
-
-def test_solidcraft_catalog_is_manual() -> None:
-    raw = tomllib.loads((REPO / 'catalog' / 'mcp' / 'solidcraft.toml').read_text())
-    assert raw['package']['manager'] == 'manual'
 
 
 # --------------------------------------------------------------------------- #

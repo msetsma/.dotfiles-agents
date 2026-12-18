@@ -109,6 +109,10 @@ format    = "json"
 container = ["hooks"]
 style     = "codex"
 
+# The catalog does not manage Codex plugins; the unmanaged report lists them.
+[codex.codex_plugins]
+path = "~/.codex/config.toml"
+
 # Codex reads global skills from the shared ~/.agents/skills folder.
 [codex.skillpacks]
 path  = "~/.agents/skills"
@@ -129,4 +133,6 @@ agent = "antigravity"
 # Declaring a package doesn't download it; `install` reconciles node_modules.
 [pi.packages]
 path    = "~/.pi/agent/settings.json"
+# Read by the unmanaged report only.
+extensions = "~/.pi/agent/extensions"
 install = ["pi", "update", "--extensions"]
