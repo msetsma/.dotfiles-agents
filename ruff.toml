@@ -131,9 +131,14 @@ unfixable = ["ERA001", "F401", "F841"]  # Require manual review
 
 [lint.per-file-ignores]
 "__init__.py" = ["F401", "F403"]
-"**/tests/**/*.py" = ["S101", "S603", "ARG", "PLR2004", "S105", "S106"]
-"**/test_*.py" = ["S101", "S603", "ARG", "PLR2004", "S105", "S106"]
-"conftest.py" = ["F401", "ARG"]
+# Tests: no annotation or print rules (fixtures and debug output are fine).
+"**/tests/**/*.py" = ["S101", "S603", "ARG", "PLR2004", "S105", "S106", "ANN", "T20"]
+"**/test_*.py" = ["S101", "S603", "ARG", "PLR2004", "S105", "S106", "ANN", "T20"]
+"conftest.py" = ["F401", "ARG", "ANN"]
+# Scripts and CLI entry points: print() is their output; annotations optional.
+"**/scripts/**/*.py" = ["T20", "ANN"]
+"**/bin/**/*.py" = ["T20", "ANN"]
+"__main__.py" = ["T20"]
 "conf*.py" = ["ERA001", "E501"]
 "settings*.py" = ["ERA001"]
 
