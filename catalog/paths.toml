@@ -10,7 +10,6 @@ npx            = "/opt/homebrew/bin/npx"
 uv             = "/opt/homebrew/bin/uv"
 apple-mail-mcp = "/Users/msetsma/.local/bin/apple-mail-mcp"
 entra-mcp      = "/Users/msetsma/.local/bin/entra-mcp"
-imcp           = "/Applications/iMCP.app/Contents/MacOS/imcp-server"
 
 [vars]
 AGENT_HOME = "~/.dotfiles-agents"

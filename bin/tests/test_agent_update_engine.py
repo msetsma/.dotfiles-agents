@@ -293,11 +293,6 @@ def test_no_build_when_clone_fails(up: ModuleType, monkeypatch: pytest.MonkeyPat
     assert not any(cmd[0] == 'npm' for cmd, _ in calls)
 
 
-def test_spotify_catalog_declares_build() -> None:
-    pkg = tomllib.loads((REPO / 'catalog' / 'mcp' / 'spotify.toml').read_text())['package']
-    assert pkg['build'] == [['npm', 'ci'], ['npm', 'run', 'build']]
-
-
 # --------------------------------------------------------------------------- #
 # L6: an up-to-date tag pin is not manual work
 # --------------------------------------------------------------------------- #

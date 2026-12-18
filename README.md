@@ -54,7 +54,7 @@ from the includeIf on their own.
 │   ├── paths.toml          # primary-machine commands + ${VARS}
 │   ├── local.toml          # untracked per-machine overrides (see local.toml.example)
 │   └── retired.toml        # resources to scrub from every client
-├── bin/                    # agent-sync, agent-update, clean-python (+ python_gate.py), peek, demo-gif
+├── bin/                    # agent-sync, agent-update, clean-python (+ python_gate.py)
 │   ├── agent_sync.py       # sync entry point (wrapped by agent-sync)
 │   └── agentsync/          # sync engine: one module per resource kind + common.py
 ├── githooks/               # global git hooks: Python gate on commit, then the repo's own hooks
@@ -146,18 +146,7 @@ catalog/packages/<name>.toml     # source + optional resource filters
   the next sync, so copy them into the TOML.
 
 The [Inventory](#inventory) lists every skill, hook, plugin and instruction;
-`skills/example-skill` and `hooks/example-hook.toml` are templates.
-
-`bin/peek` runs a CLI or TUI in a hidden tmux pane and prints its screen as
-text, or with `-o shot.png` saves a real Ghostty screenshot, so an agent can
-check terminal output itself (`peek --help`;
-the `peek` skill tells agents when to use it). Link it onto your PATH once:
-`ln -s ~/.dotfiles-agents/bin/peek ~/.local/bin/peek`.
-
-`bin/demo-gif` records a terminal demo GIF with vhs: `demo-gif new` writes a
-starter tape with an isolated `HOME`, and `demo-gif` renders it and extracts
-frames to check (the `demo-gif` skill covers the full process). Link it the same
-way: `ln -s ~/.dotfiles-agents/bin/demo-gif ~/.local/bin/demo-gif`.
+`hooks/example-hook.toml` is a template.
 
 ## Shared servers
 
@@ -201,7 +190,7 @@ github.com/msetsma, cloned into `vendor/`. A port means the server has a
 `[serve]` block: one launchd copy on `127.0.0.1:<port>` that Claude Code and
 opencode share (see [Shared servers](#shared-servers)). `external` means a third-party
 server (npx, uv tool, app, git source). Bare command names (`uv`, `npx`,
-`imcp`, ...) resolve through `[commands]` in `catalog/paths.toml`
+`entra-mcp`, ...) resolve through `[commands]` in `catalog/paths.toml`
 and `catalog/local.toml`.
 
 <details>
@@ -219,7 +208,6 @@ and `catalog/local.toml`.
 | `azure`                                      | external | `npx @azure/mcp@latest server start`                                    | opencode, Claude Code, Claude Desktop        |      |
 | `azure-devops`                               | external | `npx @azure-devops/mcp@latest ${ADO_ORG} -a azcli`                      | opencode, Claude Code, Claude Desktop        |      |
 | `github`                                     | external | remote `api.githubcopilot.com/mcp/`                                     | opencode, Claude Code                        |      |
-| `iMCP`                                       | external | `/Applications/iMCP.app/…/imcp-server`                                  | opencode, Claude Code, Claude Desktop, Codex |      |
 | `solidcraft`                                 | external | `solidcraft-cli mcp` (ships with the SolidCraft app)                    | Claude Code, Claude Desktop (Windows box only, via `local.toml`) |      |
 
 </details>
@@ -228,13 +216,10 @@ and `catalog/local.toml`.
 
 | Skill | Clients | Tags | What it does |
 |---|---|---|---|
-| `github-glowup` | Claude Code | | Audits a GitHub repo and suggests or applies quality-of-life improvements: README presentation, badges, `.github/` health files and automation, repo settings, signed commits |
-| `peek` | Claude Code | `macos` | Runs a CLI or TUI in a hidden tmux pane and reads the screen back as text or a Ghostty screenshot (`bin/peek`) |
-| `demo-gif` | Claude Code | `macos` | Records a terminal demo GIF with vhs from an isolated, offline tape, then pulls frames out to check it (`bin/demo-gif`) |
+| `github-glowup` | Claude Code | | **Needs work.** Audits a GitHub repo and suggests or applies quality-of-life improvements: README presentation, badges, `.github/` health files and automation, repo settings, signed commits |
 | `watch-capture` | Claude Code | `personal` | Adds or updates a watch in the private Obsidian watch collection: exact reference, sourced specs, dated prices, a normalized image, brand and movement links |
 | `python-review` | Claude Code | | Checklist for the Python judgement calls the gate cannot enforce: immutability, composition, records over threaded values, output-diffed refactors, dead-code checks before deleting |
 | `t3-project-icons` | Claude Code | | Generates small square icons for T3 Code projects (local and linked machines) with interactive repo, style, model, preview, and optional `README.md` updates |
-| `example-skill` | Claude Code | | Template: placeholder skill proving the skills pipeline |
 
 ### Hooks
 
@@ -260,10 +245,7 @@ and `catalog/local.toml`.
 
 | Plugin | Marketplace | What it does |
 |---|---|---|
-| `caveman` | [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) | Terse reply mode plus commit, review, and memory-compress skills |
 | `context7` | [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) | Context7 MCP server for current library docs |
-| `frontend-design` | [anthropics/claude-code](https://github.com/anthropics/claude-code) (claude-code-plugins) | Skill with distinctive frontend/UI design guidance |
-| `prismantis` | [NahumLitvin/prismantis](https://github.com/NahumLitvin/prismantis) | Redraws replies: themed markdown, tables, alerts, mermaid, diff cards, copy buttons; options in its TOML |
 | `style` | [`mods/`](mods/) (msetsma-mods) | Restyles Claude Code's UI from a `/style` pane; keep first among mods in `enabledPlugins` |
 | `sidebar` | [`mods/`](mods/) (msetsma-mods) | `/sidebar` pane: usage, cost, git, todos, subagents, MCP servers, tool activity |
 
@@ -389,7 +371,7 @@ Catalog entries carry `tags`:
 | Tag | Entries |
 |---|---|
 | `work` | azure, azure-devops, databricks, entra-mcp, teams-browser, sharepoint-mcp |
-| `macos` | apple-mail, iMCP, peek, demo-gif |
+| `macos` | apple-mail |
 | `personal` | watch-capture |
 
 Excluded resources are not synced. Sync leaves an excluded MCP server, hook,
