@@ -22,5 +22,5 @@ defer_loading = true
 [package]
 manager = "uv-project"
 repo    = "databricks-solutions/ai-dev-kit"
-ref     = "v0.2.0"
+ref     = "v0.2.1"
 path    = "${AGENT_HOME}/mcp/databricks-mcp"

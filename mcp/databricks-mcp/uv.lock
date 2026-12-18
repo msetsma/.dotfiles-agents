@@ -398,7 +398,7 @@ wheels = [
 [[package]]
 name = "databricks-mcp-server"
 version = "0.1.0"
-source = { git = "https://github.com/databricks-solutions/ai-dev-kit.git?subdirectory=databricks-mcp-server&rev=v0.2.0#2d83988712cb87a782e136c0abe3df421156af2c" }
+source = { git = "https://github.com/databricks-solutions/ai-dev-kit.git?subdirectory=databricks-mcp-server&rev=v0.2.1#07f8e1ccf3dfc09a794eaf86fd15a5848f9d63d4" }
 dependencies = [
     { name = "databricks-tools-core" },
     { name = "fastmcp" },
@@ -422,7 +422,7 @@ wheels = [
 [[package]]
 name = "databricks-tools-core"
 version = "0.1.0"
-source = { git = "https://github.com/databricks-solutions/ai-dev-kit.git?subdirectory=databricks-tools-core&rev=v0.2.0#2d83988712cb87a782e136c0abe3df421156af2c" }
+source = { git = "https://github.com/databricks-solutions/ai-dev-kit.git?subdirectory=databricks-tools-core&rev=v0.2.1#07f8e1ccf3dfc09a794eaf86fd15a5848f9d63d4" }
 dependencies = [
     { name = "databricks-sdk" },
     { name = "plutoprint" },
@@ -840,8 +840,8 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "databricks-mcp-server", git = "https://github.com/databricks-solutions/ai-dev-kit.git?subdirectory=databricks-mcp-server&rev=v0.2.0" },
-    { name = "databricks-tools-core", git = "https://github.com/databricks-solutions/ai-dev-kit.git?subdirectory=databricks-tools-core&rev=v0.2.0" },
+    { name = "databricks-mcp-server", git = "https://github.com/databricks-solutions/ai-dev-kit.git?subdirectory=databricks-mcp-server&rev=v0.2.1" },
+    { name = "databricks-tools-core", git = "https://github.com/databricks-solutions/ai-dev-kit.git?subdirectory=databricks-tools-core&rev=v0.2.1" },
 ]
 
 [[package]]
