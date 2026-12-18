@@ -24,9 +24,10 @@ config files (`~/.claude.json`, `~/.config/opencode/opencode.jsonc`,
 
 Tag resources that shouldn't reach every machine: `tags = ["work"]` (work
 accounts), `["macos"]` (macOS-only apps or tools), `["personal"]` (personal
-accounts and data). Secondary machines filter them via `[profile]` in the
+accounts and data). Each machine picks what it gets with a `[profile]` in its
 untracked `catalog/local.toml` (see README "Per-machine profiles"). No profile =
-sync everything, which is the primary (Mac) behaviour. With
+sync everything. The Mac's profile syncs to Claude Code, Claude Desktop and pi,
+and skips `personal`. With
 `clients = "auto"`, a client counts as present when the parent directory of any
 of its configured paths exists, so Claude Code always matches (the parent of
 `~/.claude.json` is home).
