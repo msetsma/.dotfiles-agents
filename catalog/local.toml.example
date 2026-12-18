@@ -32,8 +32,7 @@ ADO_ORG = "your-ado-org"
 
 # Command overrides; a list becomes command + leading args (Windows needs
 # `cmd /c` in front of npx). They also apply to `[package] build` steps, so
-# `npm` and `node` can point at a specific Node (on Windows, Node Current for
-# the spotify build).
+# `npm` and `node` can point at a specific Node.
 # [commands]
 # uv   = "C:/Users/me/.local/bin/uv.exe"
 # npx  = ["cmd", "/c", "npx"]
