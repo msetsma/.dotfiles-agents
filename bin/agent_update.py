@@ -29,6 +29,9 @@ The ``[package]`` block on each server says how it's kept current:
   manager = "manual"   a binary / app updated by hand.
   manager = "remote"   a hosted endpoint.
 
+Skill packs (catalog/skillpacks) are checked too, as manager "skills": installed
+skills are compared with the pack's branch, then reinstalled when they differ.
+
 How it fits together: each catalog entry becomes a ``Server`` (its ``path``
 expanded and ``build`` steps mapped once). A status function per manager (the
 ``STATUS`` table) turns a ``Server`` plus the run-wide ``Check`` settings into a
@@ -68,8 +71,10 @@ from typing import Any
 # Sibling modules, importable even when the script dir is not on sys.path (-P).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from agent_profile import is_selected, split_command
+from agentsync.bash import find_bash
 from agentsync.catalog import load_raw
 from agentsync.common import attach_console, build_context, expand, load_local
+from agentsync.skillpacks import PackUpdate, load_pack_targets, pack_drift
 
 
 log = logging.getLogger(__name__)
@@ -78,8 +83,6 @@ REPO = Path(__file__).resolve().parent.parent
 CATALOG = REPO / 'catalog'
 FLOATING_TAGS = {'latest', 'beta', 'next', 'canary', 'rc', 'alpha', 'dev'}
 BUILD_MARKER = 'agent-update-build'
-# Windows bash.exe that is not Git Bash: the WSL launcher and the Store stub.
-FOREIGN_BASH_DIRS = ('system32', 'windowsapps')
 
 type Steps = tuple[tuple[str, ...], ...]
 
@@ -364,7 +367,7 @@ class Manual:
     server: Server
 
 
-type Update = CatalogBump | ProjectBump | UvUpgrade | Clone | Pull | Rebuild | Manual
+type Update = CatalogBump | ProjectBump | UvUpgrade | Clone | Pull | Rebuild | PackUpdate | Manual
 
 
 @dataclass(frozen=True)
@@ -497,6 +500,18 @@ def uv_project_status(server: Server, check: Check) -> Status:
     return Status(f'{ref} (up to date)')
 
 
+def skills_status(server: Server, check: Check) -> Status:
+    pack, agents = server.pkg['pack'], server.pkg['agents']
+    if not check.fetch:
+        return Status(f'{pack.ref} (not checked: --no-fetch)')
+    drift = pack_drift(pack)
+    if drift is None:
+        return Status(f'could not read {pack.repo}#{pack.ref}')
+    if not drift:
+        return Status(f'{pack.ref} (up to date)')
+    return Status(f'{pack.ref}: {drift}', (PackUpdate(pack, agents, drift),))
+
+
 type StatusFn = Callable[[Server, Check], Status]
 
 
@@ -514,6 +529,7 @@ STATUS: Mapping[str, StatusFn] = {
     'uv-tool': uv_tool_status,
     'git': git_status,
     'uv-project': uv_project_status,
+    'skills': skills_status,
     'source': fixed('local source (always current)'),
     'remote': fixed('remote (hosted)'),
     'manual': fixed('manual (not tracked)'),
@@ -539,37 +555,6 @@ def print_table(rows: Sequence[tuple[Server, Status]]) -> None:
 # --------------------------------------------------------------------------- #
 # re-sync through bash
 # --------------------------------------------------------------------------- #
-def is_foreign_bash(path: Path) -> bool:
-    return any(part.lower() in FOREIGN_BASH_DIRS for part in path.parts)
-
-
-def git_bash_near_git() -> str | None:
-    """Git for Windows keeps bash.exe in <Git>/bin, beside <Git>/cmd/git.exe."""
-    git = shutil.which('git')
-    if not git:
-        return None
-    for parent in list(Path(git).parents)[:3]:
-        cand = parent / 'bin' / 'bash.exe'
-        if cand.is_file():
-            return str(cand)
-    return None
-
-
-def windows_bash_on_path() -> str | None:
-    for entry in os.environ.get('PATH', '').split(os.pathsep):
-        cand = Path(entry) / 'bash.exe'
-        if entry and cand.is_file() and not is_foreign_bash(cand):
-            return str(cand)
-    return None
-
-
-def find_bash(windows: bool = os.name == 'nt') -> str | None:
-    """bash for bin/agent-sync. On Windows: Git Bash, never WSL's or the Store stub."""
-    if not windows:
-        return shutil.which('bash')
-    return git_bash_near_git() or windows_bash_on_path()
-
-
 def run_agent_sync(bash: str) -> int | OSError:
     """bin/agent-sync's exit code under ``bash``, or the error that stopped it starting."""
     try:
@@ -696,12 +681,15 @@ def apply_one(update: Update) -> Outcome:
             return apply_pull(update)
         case Rebuild():
             return apply_rebuild(update)
+        case PackUpdate():
+            log.info('  skills: %s (%s)', update.pack.name, update.drift)
+            return step(update.apply())
         case Manual():
             return report_manual(update)
 
 
 # The order --apply runs update kinds in; within a kind, check order.
-KIND_ORDER: tuple[type, ...] = (CatalogBump, ProjectBump, UvUpgrade, Clone, Pull, Rebuild, Manual)
+KIND_ORDER: tuple[type, ...] = (CatalogBump, ProjectBump, UvUpgrade, Clone, Pull, Rebuild, PackUpdate, Manual)
 
 
 def apply_plan(plan: Plan) -> Outcome:
@@ -737,14 +725,18 @@ def report_footer(plan: Plan, fetched: bool) -> str:
 # entry point
 # --------------------------------------------------------------------------- #
 def load_servers(local: dict, ctx: dict) -> list[Server]:
-    """Catalog servers with a ``[package]`` block that this machine's profile selects."""
+    """Catalog servers with a ``[package]`` block, and skill packs, that this machine's profile selects."""
     profile = local.get('profile', {})
     servers: dict[str, Server] = {}
     for path in sorted((CATALOG / 'mcp').glob('*.toml')):
         raw = load_raw(path, 'mcp', local)
         if raw.get('package') and is_selected(raw, profile):
             servers[raw['name']] = Server.from_catalog(raw['name'], path, raw['package'], ctx)
-    return list(servers.values())
+    packs = [
+        Server(name, path, {'manager': 'skills', 'pack': pack, 'agents': agents})
+        for name, path, pack, agents in load_pack_targets(local, ctx)
+    ]
+    return [*servers.values(), *packs]
 
 
 def main() -> int:

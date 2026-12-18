@@ -49,6 +49,7 @@ from the includeIf on their own.
 │   ├── plugins/<name>.toml # opencode plugins (<name>.ts) + Claude Code marketplace plugins
 │   ├── hooks/<name>.toml   # Claude Code / Codex event hooks
 │   ├── instructions/*.toml # per-tool prompts (content in <name>.md)
+│   ├── skillpacks/*.toml   # whole repos of skills, installed with `npx skills`
 │   ├── packages/*.toml     # pi packages (directory created with the first one)
 │   ├── clients.toml        # where each agent keeps each kind
 │   ├── paths.toml          # primary-machine commands + ${VARS}
@@ -80,13 +81,14 @@ flowchart LR
 ```
 
 `catalog/` is the single source of truth. `bin/agent-sync` renders it into each
-client with one of three strategies:
+client with one of four strategies:
 
 | Strategy    | Used for           | Behaviour                                                          |
 |-------------|--------------------|--------------------------------------------------------------------|
 | **merge**   | MCP servers, hooks, pi packages, Claude Code plugins | rewrite only the managed subtree; leave the rest of the file alone |
 | **symlink** | skills, opencode plugins | link one item per file/dir into the client's directory       |
 | **block**   | instructions       | replace one marked region in the client's global file              |
+| **install** | skill packs        | run `npx skills add --copy` for each client missing any of the pack's skills |
 
 A client declares one `[<client>.<kind>]` block per kind it supports; a kind with
 no block is skipped, and sync warns when a catalog item lists a client that
@@ -102,13 +104,16 @@ rewritten: sync warns and prints the entries to apply by hand.
 | opencode       | instructions | `~/.config/opencode/AGENTS.md`                                    | block    |
 | Claude Code    | mcp          | `~/.claude.json` → `mcpServers`                                   | merge    |
 | Claude Code    | skills       | `~/.claude/skills/`                                               | symlink  |
+| Claude Code    | skill packs  | `~/.claude/skills/`                                               | install  |
 | Claude Code    | plugins      | `~/.claude/settings.json` → `enabledPlugins` + `extraKnownMarketplaces` + `pluginConfigs` | merge    |
 | Claude Code    | hooks        | `~/.claude/settings.json` → `hooks`                               | merge    |
 | Claude Code    | instructions | `~/.claude/CLAUDE.md`                                             | block    |
 | Claude Desktop | mcp          | `~/Library/Application Support/Claude/claude_desktop_config.json` | merge    |
 | Codex          | mcp          | `~/.codex/config.toml` → `[mcp_servers]`                          | merge    |
+| Codex          | skill packs  | `~/.agents/skills/`                                               | install  |
 | Codex          | hooks        | `~/.codex/hooks.json` → `hooks`                                   | merge    |
 | Codex          | instructions | `~/.codex/AGENTS.md`                                              | block    |
+| Antigravity    | skill packs  | `~/.gemini/config/skills/`                                        | install  |
 | pi             | packages     | `~/.pi/agent/settings.json` → `packages`                          | merge    |
 
 opencode has no `skills` row; it inherits `~/.claude/skills/`.
@@ -121,6 +126,7 @@ catalog/plugins/<name>.toml      # + <name>.ts, or a [marketplace] block + plugi
 catalog/hooks/<name>.toml        # event + matcher + command
 catalog/instructions/<name>.toml # + <name>.md
 catalog/packages/<name>.toml     # source + optional resource filters
+catalog/skillpacks/<name>.toml   # GitHub repo + branch of skills
 ```
 
 - **Skills / opencode plugins**: symlinked per item.
@@ -145,7 +151,14 @@ catalog/packages/<name>.toml     # source + optional resource filters
   changed. Edits made with `pi config` to a catalog package are overwritten on
   the next sync, so copy them into the TOML.
 
-The [Inventory](#inventory) lists every skill, hook, plugin and instruction;
+- **Skill packs**: a GitHub `repo` and branch (`ref`) that holds many skills. Sync
+  installs the pack for each listed client that is missing any of its skills, and
+  never updates one that is complete. `make agent-update` compares the installed
+  skills with the branch, reinstalls the pack when they differ, and removes the
+  skills the branch dropped. The `skills` CLI records what it installed in
+  `~/.agents/.skill-lock.json`; leave that file in place.
+
+The [Inventory](#inventory) lists every skill, skill pack, hook, plugin and instruction;
 `hooks/example-hook.toml` is a template.
 
 ## Shared servers
@@ -220,6 +233,12 @@ and `catalog/local.toml`.
 | `watch-capture` | Claude Code | `personal` | Adds or updates a watch in the private Obsidian watch collection: exact reference, sourced specs, dated prices, a normalized image, brand and movement links |
 | `python-review` | Claude Code | | Checklist for the Python judgement calls the gate cannot enforce: immutability, composition, records over threaded values, output-diffed refactors, dead-code checks before deleting |
 | `t3-project-icons` | Claude Code | | Generates small square icons for T3 Code projects (local and linked machines) with interactive repo, style, model, preview, and optional `README.md` updates |
+
+### Skill packs
+
+| Pack | Source | Clients | What it does |
+|---|---|---|---|
+| `pstack-t3` | [msetsma/pstack-t3](https://github.com/msetsma/pstack-t3) `dist` branch | Claude Code, Codex, Antigravity | pstack packaged for T3 Code: `/poteto-mode`, the principle skills, and the delegation, PR and planning playbooks. Run `/setup-pstack` once per machine to write `~/.pstack/models.md` |
 
 ### Hooks
 
@@ -413,6 +432,7 @@ make agent-update     # apply updates, then re-sync
 | `uv-tool`    | `uv tool upgrade <tool>`                                          |
 | `uv-project` | bump the pinned git tag + re-lock                                 |
 | `git`        | `git pull --ff-only`; clones a missing `repo` into `path`; tag-pinned / no-upstream reported as manual |
+| `skills`     | skill packs: reinstall when the branch's skills differ, then remove dropped ones |
 | `source`     | always current (runs from a working tree)                         |
 | `manual`     | a binary or app updated by hand; not tracked (optional `name` labels it) |
 | `remote`     | a hosted endpoint; nothing to do                                  |
@@ -443,7 +463,9 @@ default branch), and `manual (not tracked)`.
    `catalog/instructions/<name>.toml` + `<name>.md`.
 4. **pi package**: add `catalog/packages/<name>.toml` (`source = "npm:..."`,
    `clients = ["pi"]`) instead of running `pi install`.
-5. **Retire**: add the name (for hooks the command, for packages the source) to `catalog/retired.toml`.
-6. `make agent-check`, then `make sync`.
-7. Add or update the resource's row in the [Inventory](#inventory) tables
-   above: every server, skill, plugin, hook, instruction and package has one.
+5. **Skill pack**: add `catalog/skillpacks/<name>.toml` (`repo`, `ref`, `clients`)
+   instead of running `npx skills add`.
+6. **Retire**: add the name (for hooks the command, for packages the source) to `catalog/retired.toml`.
+7. `make agent-check`, then `make sync`.
+8. Add or update the resource's row in the [Inventory](#inventory) tables
+   above: every server, skill, skill pack, plugin, hook, instruction and package has one.

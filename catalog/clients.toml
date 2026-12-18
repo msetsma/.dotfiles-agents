@@ -11,6 +11,10 @@
 #   [<client>.skills]   agent skills
 #       path        = directory holding one folder per skill
 #
+#   [<client>.skillpacks]  skill packs, installed with the `skills` CLI
+#       path        = directory that CLI copies this agent's global skills into
+#       agent       = the CLI's name for the agent (`npx skills add --agent`)
+#
 #   [<client>.plugins]  agent plugins (one .ts file per plugin, symlinked)
 #       path        = directory to link the plugin files into
 #     or, with style = "marketplace" (Claude Code marketplace plugins):
@@ -59,6 +63,10 @@ style     = "claude-code"
 [claude-code.skills]
 path = "~/.claude/skills"
 
+[claude-code.skillpacks]
+path  = "~/.claude/skills"
+agent = "claude-code"
+
 # Marketplace plugins: agent-sync merges enabledPlugins + extraKnownMarketplaces
 # (catalog plugins with an `order` key first, lowest first, ties by name; every
 # other entry, catalog or hand-installed, keeps its slot; new catalog plugins
@@ -101,9 +109,19 @@ format    = "json"
 container = ["hooks"]
 style     = "codex"
 
+# Codex reads global skills from the shared ~/.agents/skills folder.
+[codex.skillpacks]
+path  = "~/.agents/skills"
+agent = "codex"
+
 # Codex's global instructions (managed block, as above).
 [codex.instructions]
 path = "~/.codex/AGENTS.md"
+
+# Antigravity (agy and the IDE) gets skill packs only.
+[antigravity.skillpacks]
+path  = "~/.gemini/config/skills"
+agent = "antigravity"
 
 # pi rewrites settings.json itself (changelog version, `pi install`, `pi config`),
 # so agent-sync only merges the `packages` list: catalog entries are replaced by

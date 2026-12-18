@@ -11,6 +11,7 @@ Single source of truth
   catalog/hooks/*.toml     one file per event hook
   catalog/instructions/*.toml  one file per instruction overlay (content in <name>.md)
   catalog/packages/*.toml  one file per pi package (npm / git / local source)
+  catalog/skillpacks/*.toml  one file per skill pack (a GitHub repo of skills)
   catalog/clients.toml     where each agent keeps each kind, and how it spells it
   catalog/paths.toml       machine-specific command paths + variables
   catalog/retired.toml     resources to scrub from every client
@@ -28,7 +29,7 @@ Each client declares one block per *kind* it supports. Three strategies:
                 rest of the file alone (instructions).
 
 The engine lives in ``bin/agentsync/``, one module per resource kind (catalog
-loading, mcp, skills, plugins, marketplace, hooks, instructions, packages) over
+loading, mcp, skills, skillpacks, plugins, marketplace, hooks, instructions, packages) over
 shared helpers in ``common``. This script is the entry point: it loads the
 catalog and runs each client's syncers.
 
@@ -59,6 +60,7 @@ from agentsync.mcp import MCP_SYNCERS, mcp_client_kind, render
 from agentsync.packages import sync_packages
 from agentsync.plugins import sync_plugins
 from agentsync.serve import sync_serve
+from agentsync.skillpacks import sync_skillpacks
 from agentsync.skills import sync_skills
 
 
@@ -79,6 +81,8 @@ def sync_client(client: str, kinds: dict, catalogs: dict, retired: dict) -> bool
         dirty |= MCP_SYNCERS[mcp_client_kind(cli)](client, cli, desired, retired['mcp'])
     if 'skills' in kinds:
         dirty |= sync_skills(client, kinds['skills'], catalogs['skills'], retired['skills'])
+    if 'skillpacks' in kinds:
+        dirty |= sync_skillpacks(client, kinds['skillpacks'], catalogs['skillpacks'])
     if 'plugins' in kinds:
         dirty |= sync_plugins(client, kinds['plugins'], catalogs['plugins'], retired['plugins'])
     if 'hooks' in kinds:
