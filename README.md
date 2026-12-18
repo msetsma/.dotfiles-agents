@@ -66,8 +66,7 @@ from the includeIf on their own.
     ├── notes-mcp/
     ├── sharepoint-mcp/
     ├── teams-mcp/
-    ├── entra-mcp/          # also ships the `entra` CLI
-    └── spotify-mcp-server/ # third-party; build with Node >= 26
+    └── entra-mcp/          # also ships the `entra` CLI
 ```
 
 ## How it works
@@ -221,7 +220,6 @@ and `catalog/local.toml`.
 | `azure-devops`                               | external | `npx @azure-devops/mcp@latest ${ADO_ORG} -a azcli`                      | opencode, Claude Code, Claude Desktop        |      |
 | `github`                                     | external | remote `api.githubcopilot.com/mcp/`                                     | opencode, Claude Code                        |      |
 | `iMCP`                                       | external | `/Applications/iMCP.app/…/imcp-server`                                  | opencode, Claude Code, Claude Desktop, Codex |      |
-| [`spotify`](https://github.com/marcelmarais/spotify-mcp-server) | external | `node ~/.dotfiles-agents/vendor/spotify-mcp-server/build/index.js` | Claude Code, Claude Desktop                  |      |
 | `solidcraft`                                 | external | `solidcraft-cli mcp` (ships with the SolidCraft app)                    | Claude Code, Claude Desktop (Windows box only, via `local.toml`) |      |
 
 </details>
@@ -392,7 +390,7 @@ Catalog entries carry `tags`:
 |---|---|
 | `work` | azure, azure-devops, databricks, entra-mcp, teams-browser, sharepoint-mcp |
 | `macos` | apple-mail, iMCP, peek, demo-gif |
-| `personal` | spotify, watch-capture |
+| `personal` | watch-capture |
 
 Excluded resources are not synced. Sync leaves an excluded MCP server, hook,
 Claude Code plugin or pi package in place in a client config; only `retired.toml`

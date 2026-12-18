@@ -14,7 +14,7 @@
 #   hook_commands exact shell commands of retired hooks (scrubbed from the
 #                 managed event maps)
 
-mcp           = ["notion", "m365-local", "obscura", "playwright"]
+mcp           = ["notion", "m365-local", "obscura", "playwright", "spotify"]
 skills        = []
 plugins       = ["context-mode"]
 instructions  = []
@@ -41,4 +41,14 @@ hook_commands = [
   # Cache self-heal hook the context-mode plugin deployed for itself.
   '''node "C:/Users/2015m/.claude/hooks/context-mode-cache-heal.mjs"''',
   '''node "/Users/msetsma/.claude/hooks/context-mode-cache-heal.mjs"''',
+  # herdr agent-state hooks (Claude Code, Codex): herdr is no longer used.
+  '''bash '${HOME}/.claude/hooks/herdr-agent-state.sh' session''',
+  '''bash '${HOME}/.codex/herdr-agent-state.sh' session''',
+  # tmux-agent-sidebar hooks for Codex: the tmux sidebar is no longer used.
+  '''bash ${HOME}/.tmux/plugins/tmux-agent-sidebar/hook.sh codex activity-log''',
+  '''bash ${HOME}/.tmux/plugins/tmux-agent-sidebar/hook.sh codex session-start''',
+  '''bash ${HOME}/.tmux/plugins/tmux-agent-sidebar/hook.sh codex stop''',
+  '''bash ${HOME}/.tmux/plugins/tmux-agent-sidebar/hook.sh codex user-prompt-submit''',
+  # SessionStart hook that printed the hand-made unslop skill (skill removed).
+  '''cat '${HOME}/.claude/skills/unslop/SKILL.md'''',
 ]
