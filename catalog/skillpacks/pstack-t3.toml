@@ -1,0 +1,6 @@
+name        = "pstack-t3"
+description = "pstack packaged for T3 Code: poteto-mode, the principles, and the delegation, PR and planning playbooks."
+clients     = ["claude-code", "codex", "antigravity"]
+# The `dist` branch holds the flat skills/ folder CI builds from main.
+repo        = "msetsma/pstack-t3"
+ref         = "dist"

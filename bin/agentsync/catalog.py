@@ -25,6 +25,7 @@ __all__ = [
     'load_raw',
     'load_retired',
     'load_serve',
+    'load_skillpacks',
     'load_skills',
 ]
 
@@ -239,6 +240,25 @@ def load_packages(ctx: dict, local: dict) -> dict:
     return packages
 
 
+def load_skillpacks(ctx: dict, local: dict) -> dict:
+    """Each ``catalog/skillpacks/<name>.toml`` names one GitHub repo of skills and its branch."""
+    packs: dict[str, dict] = {}
+    for path in sorted((common.CATALOG / 'skillpacks').glob('*.toml')):
+        raw = load_raw(path, 'skillpacks', local)
+        head, prefix = split_command(ctx['commands'].get('npx', 'npx'))
+        packs[raw['name']] = {
+            'name': raw['name'],
+            'description': raw.get('description', ''),
+            'clients': list(raw.get('clients', [])),
+            'tags': list(raw.get('tags', [])),
+            'path': path,
+            'repo': raw['repo'],
+            'ref': raw['ref'],
+            'npx': [head, *prefix],
+        }
+    return packs
+
+
 LOADERS = {
     'mcp': load_mcp,
     'skills': load_skills,
@@ -246,6 +266,7 @@ LOADERS = {
     'hooks': load_hooks,
     'instructions': load_instructions,
     'packages': load_packages,
+    'skillpacks': load_skillpacks,
 }
 
 

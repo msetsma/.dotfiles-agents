@@ -19,6 +19,7 @@ from typing import Any, NoReturn
 
 import pytest
 from agentsync.common import build_context
+from agentsync.skillpacks import Drift, Pack
 
 
 BIN = Path(__file__).resolve().parents[1]
@@ -646,7 +647,7 @@ def test_build_steps_are_only_read_for_git(up: ModuleType) -> None:
 
 
 def test_every_documented_manager_is_dispatched(up: ModuleType) -> None:
-    assert set(up.STATUS) == {'npm', 'uv-tool', 'git', 'uv-project', 'source', 'remote', 'manual'}
+    assert set(up.STATUS) == {'npm', 'uv-tool', 'git', 'uv-project', 'skills', 'source', 'remote', 'manual'}
     check = up.Check(fetch=False)
     assert up.server_status(server(up, {'manager': 'source'}), check).text == 'local source (always current)'
     assert up.server_status(server(up, {'manager': 'remote'}), check).text == 'remote (hosted)'
@@ -689,3 +690,35 @@ def test_apply_runs_kinds_in_fixed_order(up: ModuleType, monkeypatch: pytest.Mon
     assert up.apply_updates(plan) == []
     kinds = [next(w for w in ('upgrade', 'clone', 'pull') if w in cmd) for cmd, _ in calls]
     assert kinds == ['upgrade', 'clone', 'pull']
+
+
+# --------------------------------------------------------------------------- #
+# skill packs
+# --------------------------------------------------------------------------- #
+def pack_server(up: ModuleType) -> Any:
+    pkg = {'manager': 'skills', 'pack': Pack('p', 'me/pack', 'dist'), 'agents': ('codex',)}
+    return up.Server('p', Path('p.toml'), pkg)
+
+
+@pytest.mark.parametrize(
+    ('drift', 'text'),
+    [(None, 'could not read me/pack#dist'), (Drift(), 'dist (up to date)')],
+    ids=['unreadable', 'same'],
+)
+def test_pack_without_drift_plans_nothing(
+    up: ModuleType, monkeypatch: pytest.MonkeyPatch, drift: Drift | None, text: str
+) -> None:
+    monkeypatch.setattr(up, 'pack_drift', lambda pack: drift)
+    assert up.server_status(pack_server(up), up.Check(fetch=True)) == up.Status(text)
+
+
+def test_pack_drift_is_applied_and_resynced(up: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(up, 'pack_drift', lambda pack: Drift(changed=('a',)))
+    status = up.server_status(pack_server(up), up.Check(fetch=True))
+    assert status.text == 'dist: 1 changed'
+    applied: list = []
+    monkeypatch.setattr(up.PackUpdate, 'apply', lambda self: applied.append(self.agents) or [])
+    runs = record_resync(up, monkeypatch)
+    assert up.apply_updates(up.plan_from([status])) == []
+    assert applied == [('codex',)]
+    assert runs == [1]
