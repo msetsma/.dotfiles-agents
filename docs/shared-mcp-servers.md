@@ -77,7 +77,7 @@ Check each server with `--help` before choosing a mode. Do not guess flags.
 | entra-mcp | native | uv tool, change in `msetsma/entra-mcp`. |
 | azure | check | `@azure/mcp server start --help` for an HTTP transport. Otherwise proxy. Needs `HOME` for `AzureCliCredential`. |
 | azure-devops | check | `@azure-devops/mcp --help`. Otherwise proxy. `-a azcli` needs `HOME`. Replace `npx -y` in the plist with a pinned install so launchd restarts don't hit npm every time. |
-| databricks, apple-mail, spotify | proxy or native | Lower priority. Do these after the first batch works. |
+| databricks, apple-mail | proxy or native | Lower priority. Do these after the first batch works. |
 | browser (obscura-facade) | keep stdio | Holds one browser and a storage state per session. Sharing it means sessions fight over tabs. |
 | iMCP, solidcraft, github | keep as is | iMCP is a thin client of the app, solidcraft is off on this Mac, github is already remote. |
 

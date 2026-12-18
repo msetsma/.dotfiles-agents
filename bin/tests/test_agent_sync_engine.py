@@ -424,6 +424,7 @@ def launchctl(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ...]]:
         return True
 
     monkeypatch.setattr(serve_mod, '_launchctl', fake)
+    monkeypatch.setattr(serve_mod, '_domain', lambda: 'gui/501')
     return calls
 
 
@@ -436,7 +437,8 @@ def test_sync_serve_writes_loads_is_idempotent_and_unserve_removes(
     mcp = {'notes': served(), 'plain': {'name': 'plain', 'kind': 'local'}}
     assert serve_mod.sync_serve(mcp, agents, logs)
     plist = agents / 'local.mcp.notes.plist'
-    assert plist.stat().st_mode & 0o777 == 0o600
+    if os.name != 'nt':  # Windows has no owner-only mode bits
+        assert plist.stat().st_mode & 0o777 == 0o600
     assert any(c[0] == 'bootstrap' and c[-1] == str(plist) for c in launchctl)
 
     launchctl.clear()
@@ -445,7 +447,7 @@ def test_sync_serve_writes_loads_is_idempotent_and_unserve_removes(
 
     assert serve_mod.sync_serve({'plain': mcp['plain']}, agents, logs)
     assert not plist.exists()
-    assert ('bootout', f'gui/{os.getuid()}/local.mcp.notes') in launchctl
+    assert ('bootout', 'gui/501/local.mcp.notes') in launchctl
     assert (agents / 'local.qmd.notes.plist').exists()
 
 
