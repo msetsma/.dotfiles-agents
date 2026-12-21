@@ -33,6 +33,7 @@ of its configured paths exists, so Claude Code always matches (the parent of
 `~/.claude.json` is home).
 
 Servers carry a `[package]` block; `make agent-outdated` reports newer
+
 npm/uv/git versions and uncloned server repos, `make agent-update` applies them
 and then re-syncs. Prefer `ref = "latest"` (float) unless you need a specific
 version. A `git` package may list `build` steps (argv lists, `argv[0]` mapped
@@ -42,6 +43,40 @@ the current HEAD; `manager = "manual"` marks a binary or app updated by hand.
 Also keep the server repo's own `README.md` (the deep docs) and
 `pyproject.toml` `description` in sync: `README.md` at the root is the summary,
 the server README is the detail.
+
+## The per-kind switch
+
+The engine syncs ten kinds, listed once in
+[`bin/agentsync/kinds.py`](bin/agentsync/kinds.py): `mcp`, `skills`,
+`skillpacks`, `plugins` (plugin files linked into a folder), `marketplace`
+(Claude Code plugins), `hooks`, `instructions`, `packages`, `serve` (the
+LaunchAgents of served servers) and `update` (all of `agent-update`). Every
+kind is on unless a machine's untracked `catalog/local.toml` turns it off:
+
+```toml
+[kinds]
+skills = false
+```
+
+With a kind off the engine neither writes nor removes anything of that kind:
+
+- `make sync` skips the kind's block in every client, and so its retirement
+  pass. `serve = false` leaves every `local.mcp.*` LaunchAgent as it is.
+- The unmanaged report leaves the kind out. A skills folder is only reported
+  while `skills` and `skillpacks` are both on, because the report needs both to
+  tell a catalog link from a pack copy.
+- `update = false` makes `agent-update` check and apply nothing.
+  `skillpacks = false` keeps skill packs out of it. Its re-sync runs
+  `agent-sync`, which reads the same switch.
+- Each skipped block prints one line, `[<client>] <kind>: off in
+  catalog/local.toml [kinds]; ...`, so a kind that is off never reads as
+  "no changes".
+
+An unknown kind name, or a value that is not `true` or `false`, stops the run
+with an error. The catalog is still loaded and checked for a kind that is off,
+and a served server still renders as a URL for Claude Code while `serve` is off:
+the switch stops the engine acting, it does not change what the catalog says.
+When adding a kind, add it to `KINDS` and gate it where it is synced.
 
 ## Repo conventions
 

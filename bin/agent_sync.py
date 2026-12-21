@@ -17,7 +17,8 @@ Single source of truth
   catalog/retired.toml     resources to scrub from every client
   catalog/external.toml    items other apps own, left out of the unmanaged report
   catalog/local.toml       untracked per-machine overrides + [profile] selection
-                           (see bin/agent_profile.py)
+                           (see bin/agent_profile.py) + the [kinds] switch
+                           (see bin/agentsync/kinds.py)
 
 Behaviour
 ---------
@@ -49,6 +50,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 
@@ -60,6 +62,7 @@ from agentsync.catalog import load_catalogs, load_retired
 from agentsync.common import CONFIG, attach_console, build_context, die, load_local, load_toml, warn
 from agentsync.hooks import sync_hooks
 from agentsync.instructions import sync_instructions
+from agentsync.kinds import ALL_ON, Switch, block_kind, load_switch, report_blocks, say_off
 from agentsync.mcp import MCP_SYNCERS, mcp_client_kind, render
 from agentsync.packages import sync_packages
 from agentsync.plugins import sync_plugins
@@ -69,7 +72,7 @@ from agentsync.skills import sync_skills
 from agentsync.unmanaged import Found, find_unmanaged, load_allowed
 
 
-__all__ = ['main', 'sync_client', 'warn_unsupported']
+__all__ = ['main', 'sync_client', 'sync_served', 'warn_unsupported']
 
 log = logging.getLogger(__name__)
 
@@ -77,26 +80,54 @@ log = logging.getLogger(__name__)
 # --------------------------------------------------------------------------- #
 # main
 # --------------------------------------------------------------------------- #
-def sync_client(client: str, kinds: dict, catalogs: dict, retired: dict) -> bool:
+def _sync_mcp(client: str, cli: dict, catalogs: dict, retired: dict) -> bool:
+    desired = {n: render(s, cli, client) for n, s in catalogs['mcp'].items() if client in s['clients']}
+    return MCP_SYNCERS[mcp_client_kind(cli)](client, cli, desired, retired['mcp'])
+
+
+type BlockSyncer = Callable[[str, dict, dict, dict], bool]
+
+# One syncer per client block, in the order a client's blocks are synced.
+BLOCK_SYNCERS: dict[str, BlockSyncer] = {
+    'mcp': _sync_mcp,
+    'skills': lambda client, cli, cat, ret: sync_skills(client, cli, cat['skills'], ret['skills']),
+    'skillpacks': lambda client, cli, cat, _ret: sync_skillpacks(client, cli, cat['skillpacks']),
+    'plugins': lambda client, cli, cat, ret: sync_plugins(client, cli, cat['plugins'], ret['plugins']),
+    'hooks': lambda client, cli, cat, ret: sync_hooks(client, cli, cat['hooks'], ret['hook_commands']),
+    'packages': lambda client, cli, cat, ret: sync_packages(client, cli, cat['packages'], ret['packages']),
+    'instructions': lambda client, cli, cat, ret: sync_instructions(
+        client, cli, cat['instructions'], ret['instructions']
+    ),
+}
+
+
+def sync_client(client: str, blocks: dict, catalogs: dict, retired: dict, switch: Switch = ALL_ON) -> bool:
+    """Sync each block the client declares, except those whose kind is off.
+
+    Retirement happens inside each syncer, so a kind that is off retires nothing.
+    """
     dirty = False
-    if 'mcp' in kinds:
-        cli = kinds['mcp']
-        mcp = catalogs['mcp']
-        desired = {n: render(s, cli, client) for n, s in mcp.items() if client in s['clients']}
-        dirty |= MCP_SYNCERS[mcp_client_kind(cli)](client, cli, desired, retired['mcp'])
-    if 'skills' in kinds:
-        dirty |= sync_skills(client, kinds['skills'], catalogs['skills'], retired['skills'])
-    if 'skillpacks' in kinds:
-        dirty |= sync_skillpacks(client, kinds['skillpacks'], catalogs['skillpacks'])
-    if 'plugins' in kinds:
-        dirty |= sync_plugins(client, kinds['plugins'], catalogs['plugins'], retired['plugins'])
-    if 'hooks' in kinds:
-        dirty |= sync_hooks(client, kinds['hooks'], catalogs['hooks'], retired['hook_commands'])
-    if 'packages' in kinds:
-        dirty |= sync_packages(client, kinds['packages'], catalogs['packages'], retired['packages'])
-    if 'instructions' in kinds:
-        dirty |= sync_instructions(client, kinds['instructions'], catalogs['instructions'], retired['instructions'])
+    for block, syncer in BLOCK_SYNCERS.items():
+        if block not in blocks:
+            continue
+        kind = block_kind(block, blocks[block])
+        if kind is not None and not switch.is_on(kind):
+            say_off(client, kind)
+            continue
+        dirty |= syncer(client, blocks[block], catalogs, retired)
     return dirty
+
+
+def sync_served(
+    mcp: dict, switch: Switch, *, platform: str = sys.platform, reconcile: Callable[[dict], bool] | None = None
+) -> bool:
+    """Reconcile the LaunchAgents of served servers: macOS only, and only while ``serve`` is on."""
+    if platform != 'darwin':
+        return False
+    if not switch.is_on('serve'):
+        say_off('launchd', 'serve')
+        return False
+    return (reconcile or sync_serve)(mcp)
 
 
 def warn_unsupported(clients: dict, catalogs: dict, selected: list[str]) -> None:
@@ -134,6 +165,7 @@ def main() -> int:
     CONFIG.dry_run = args.dry_run
 
     local = load_local()
+    switch = load_switch(local)
     profile = local.get('profile', {})
     ctx = build_context(local)
     catalogs = load_catalogs(ctx, local, profile)
@@ -150,10 +182,12 @@ def main() -> int:
 
     warn_unsupported(clients, catalogs, selected)
     # Served servers first, so clients pointed at a URL find it listening.
-    dirty_any = sync_serve(catalogs['mcp']) if sys.platform == 'darwin' else False
+    dirty_any = sync_served(catalogs['mcp'], switch)
     for client in selected:
-        dirty_any |= sync_client(client, clients[client], catalogs, retired)
-    report_unmanaged(find_unmanaged({c: clients[c] for c in selected}, catalogs, retired, allowed))
+        dirty_any |= sync_client(client, clients[client], catalogs, retired, switch)
+    reported = report_blocks({c: clients[c] for c in selected}, switch)
+    report_unmanaged(find_unmanaged(reported, catalogs, retired, allowed))
+
     log.info('')
     if CONFIG.dry_run:
         log.info('dry-run complete - nothing written')

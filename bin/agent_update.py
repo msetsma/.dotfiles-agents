@@ -49,6 +49,8 @@ Usage
                           re-sync exits nonzero.
 
 Servers excluded by this machine's ``[profile]`` (catalog/local.toml) are skipped.
+``[kinds]`` there switches this tool off (``update = false``: nothing is checked
+or applied) or keeps skill packs out of it (``skillpacks = false``).
 """
 
 from __future__ import annotations
@@ -75,6 +77,7 @@ from agent_text import first_line, last_line, latest_tag
 from agentsync.bash import find_bash
 from agentsync.catalog import load_raw
 from agentsync.common import attach_console, build_context, expand, load_local
+from agentsync.kinds import Switch, load_switch, say_off
 from agentsync.skillpacks import PackUpdate, load_pack_targets, pack_drift
 
 
@@ -727,8 +730,10 @@ def report_footer(plan: Plan, fetched: bool) -> str:
 # --------------------------------------------------------------------------- #
 # entry point
 # --------------------------------------------------------------------------- #
-def load_servers(local: dict, ctx: dict) -> list[Server]:
+def load_servers(local: dict, ctx: dict, switch: Switch) -> list[Server]:
     """Catalog servers with a ``[package]`` block, and skill packs, that this machine's profile selects."""
+    if not switch.is_on('skillpacks'):
+        say_off('agent-update', 'skillpacks')
     profile = local.get('profile', {})
     servers: dict[str, Server] = {}
     for path in sorted((CATALOG / 'mcp').glob('*.toml')):
@@ -737,7 +742,7 @@ def load_servers(local: dict, ctx: dict) -> list[Server]:
             servers[raw['name']] = Server.from_catalog(raw['name'], path, raw['package'], ctx)
     packs = [
         Server(name, path, {'manager': 'skills', 'pack': pack, 'agents': agents})
-        for name, path, pack, agents in load_pack_targets(local, ctx)
+        for name, path, pack, agents in (load_pack_targets(local, ctx) if switch.is_on('skillpacks') else [])
     ]
     return [*servers.values(), *packs]
 
@@ -750,8 +755,12 @@ def main() -> int:
     attach_console(log)
 
     local = load_local()
+    switch = load_switch(local)
+    if not switch.is_on('update'):
+        say_off('agent-update', 'update')
+        return 0
     ctx = build_context(local)
-    servers = load_servers(local, ctx)
+    servers = load_servers(local, ctx, switch)
 
     uv = tuple(uv_argv(ctx))
     check = run_uv_check(uv, fetch=not args.no_fetch)

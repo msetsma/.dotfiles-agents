@@ -452,7 +452,14 @@ What happens to an item a profile leaves out:
 - Skill symlinks are removed, and the instruction block is rewritten without
   it.
 
+A `[kinds]` table in `catalog/local.toml` turns a whole kind off on that
+machine (`skills = false`, `serve = false`, `update = false`, ...). Sync and
+`agent-update` then neither write nor remove anything of that kind, and
+`make agent-check` prints one "off" line for it. The kinds and the details are
+in [AGENTS.md](AGENTS.md#the-per-kind-switch).
+
 `clients = "auto"` keeps each agent in `catalog/clients.toml` whose config
+
 folder exists (it checks the parent folder of each configured `path`). Claude
 Code always counts, because the parent of `~/.claude.json` is your home folder.
 The code is in [`bin/agent_profile.py`](bin/agent_profile.py), and the full

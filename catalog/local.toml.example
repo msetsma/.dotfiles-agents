@@ -30,7 +30,26 @@ ADO_ORG = "your-ado-org"
 # "auto" keeps a client when the parent directory of any of its configured
 # paths exists; claude-code always matches (~/.claude.json sits in home).
 
+# Per-kind switch (optional). Every kind is on unless it is set to false here.
+# With a kind off the engine neither writes nor removes anything of that kind:
+# sync skips it (and retires nothing of it), the unmanaged report leaves it out,
+# and `make agent-check` prints one "off" line for it in place of its report.
+# Use it to hand a kind to another tool without the engine undoing that tool's
+# work. A name that is not in this list is an error.
+# [kinds]
+# mcp          = false  # MCP servers in client configs
+# skills       = false  # skill links
+# skillpacks   = false  # skill packs, in sync and in agent-update
+# plugins      = false  # plugin files linked into a client plugins folder
+# marketplace  = false  # Claude Code marketplace plugins
+# hooks        = false  # event hooks
+# instructions = false  # the managed block in CLAUDE.md / AGENTS.md
+# packages     = false  # pi packages
+# serve        = false  # LaunchAgents for served MCP servers (macOS)
+# update       = false  # all of agent-update: checks, bumps, clones, pulls, builds
+
 # Command overrides; a list becomes command + leading args (Windows needs
+
 # `cmd /c` in front of npx). They also apply to `[package] build` steps, so
 # `npm` and `node` can point at a specific Node.
 # [commands]
