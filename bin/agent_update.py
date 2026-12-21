@@ -71,6 +71,7 @@ from typing import Any
 # Sibling modules, importable even when the script dir is not on sys.path (-P).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from agent_profile import is_selected, split_command
+from agent_text import first_line, last_line, latest_tag
 from agentsync.bash import find_bash
 from agentsync.catalog import load_raw
 from agentsync.common import attach_console, build_context, expand, load_local
@@ -93,16 +94,6 @@ def sh(cmd: Sequence[str], cwd: str | None = None) -> subprocess.CompletedProces
     return subprocess.run([exe, *cmd[1:]], capture_output=True, text=True, cwd=cwd, check=False)
 
 
-def first_line(text: str) -> str:
-    lines = text.strip().splitlines()
-    return lines[0] if lines else ''
-
-
-def last_line(text: str) -> str:
-    lines = text.strip().splitlines()
-    return lines[-1] if lines else ''
-
-
 def why(r: subprocess.CompletedProcess) -> str:
     """Short reason a command failed: its last stderr line, else the exit code."""
     return last_line(r.stderr or '') or f'exit {r.returncode}'
@@ -111,16 +102,6 @@ def why(r: subprocess.CompletedProcess) -> str:
 def npm_latest(name: str, tag: str) -> str | None:
     r = sh(['npm', 'view', name, f'dist-tags.{tag}'])
     return r.stdout.strip().strip('"') or None if r.returncode == 0 else None
-
-
-def verkey(tag: str) -> list[int]:
-    return [int(n) for n in re.findall(r'\d+', tag)] or [0]
-
-
-def latest_tag(listing: str) -> str | None:
-    """Highest version-looking tag in ``git ls-remote --tags --refs`` output."""
-    tags = [line.rsplit('/', 1)[-1] for line in listing.splitlines() if line.strip() and re.search(r'\d', line)]
-    return max(tags, key=verkey) if tags else None
 
 
 def remote_latest_tag(repo: str) -> str | None:
@@ -135,8 +116,14 @@ def uv_argv(ctx: dict) -> list[str]:
     return [head, *prefix]
 
 
+class UvCheckError(Exception):
+    """``uv tool list --outdated`` did not run, so no uv tool's state is known."""
+
+
 def uv_outdated(uv: Sequence[str]) -> dict[str, tuple[str, str]]:
     r = sh([*uv, 'tool', 'list', '--outdated'])
+    if r.returncode != 0:
+        raise UvCheckError(first_line(r.stderr or '') or f'exit {r.returncode}')
     out: dict[str, tuple[str, str]] = {}
     for line in r.stdout.splitlines():
         m = re.match(r'^([\w.\-]+) v([^\s]+) \[latest: ([^\]]+)\]', line)
@@ -311,6 +298,7 @@ class Check:
     fetch: bool  # contact git remotes (fetch, tag lookups)
     outdated: Mapping[str, tuple[str, str]] = field(default_factory=dict)  # uv tool -> (current, latest)
     uv: tuple[str, ...] = ('uv',)  # argv that runs uv (see uv_argv)
+    uv_error: str = ''  # why the uv check failed; empty when it ran
 
 
 @dataclass(frozen=True)
@@ -376,6 +364,7 @@ class Status:
 
     text: str
     updates: tuple[Update, ...] = ()
+    failed: bool = False  # the check itself failed, so the state is unknown
 
 
 @dataclass(frozen=True)
@@ -430,7 +419,7 @@ def npm_status(server: Server, check: Check) -> Status:
     ref = server.pkg.get('ref') or 'latest'
     latest = npm_latest(server.pkg['name'], ref)
     if latest is None:
-        return Status('npm lookup failed')
+        return Status('npm lookup failed', failed=True)
     if ref in FLOATING_TAGS:
         return Status(f'floating @{ref} (now {latest})')
     if latest == ref:
@@ -440,6 +429,8 @@ def npm_status(server: Server, check: Check) -> Status:
 
 def uv_tool_status(server: Server, check: Check) -> Status:
     tool = server.pkg['name']
+    if check.uv_error:
+        return Status(f'uv check failed: {check.uv_error}', failed=True)
     if tool not in check.outdated:
         return Status('up to date')
     cur, latest = check.outdated[tool]
@@ -459,7 +450,7 @@ def git_status(server: Server, check: Check) -> Status:
         return Status(f'not cloned (github.com/{server.repo} -> {gp})', (Clone(server),))
     match git_info(gp, do_fetch=check.fetch):
         case GitError(text):
-            return Status(f'{text} ({gp})')
+            return Status(f'{text} ({gp})', failed=True)
         case TagCheckout() as gi:
             status = tag_status(server, gi)
         case BranchCheckout() as gi:
@@ -713,6 +704,18 @@ def apply_updates(plan: Plan) -> list[str]:
     return failures
 
 
+def failed_checks(rows: Sequence[tuple[Server, Status]]) -> list[str]:
+    """One line per server whose check failed: its state is unknown, not current."""
+    return [f'{server.name}: {status.text}' for server, status in rows if status.failed]
+
+
+def run_uv_check(uv: tuple[str, ...], fetch: bool) -> Check:
+    try:
+        return Check(fetch=fetch, outdated=uv_outdated(uv), uv=uv)
+    except UvCheckError as err:
+        return Check(fetch=fetch, uv=uv, uv_error=str(err))
+
+
 def report_footer(plan: Plan, fetched: bool) -> str:
     if plan.pending():
         return 'run `make agent-update` (or agent-update --apply) to apply'
@@ -751,17 +754,24 @@ def main() -> int:
     servers = load_servers(local, ctx)
 
     uv = tuple(uv_argv(ctx))
-    check = Check(fetch=not args.no_fetch, outdated=uv_outdated(uv), uv=uv)
+    check = run_uv_check(uv, fetch=not args.no_fetch)
     statuses = [server_status(server, check) for server in servers]
-    print_table(list(zip(servers, statuses, strict=True)))
+    rows = list(zip(servers, statuses, strict=True))
+    print_table(rows)
     plan = plan_from(statuses)
+    unchecked = [f'check failed: {line}' for line in failed_checks(rows)]
 
     if not args.apply:
         log.info('')
+        if unchecked:
+            log.error('%d check(s) failed:', len(unchecked))
+            for line in unchecked:
+                log.error('  %s', line)
+            return 1
         log.info(report_footer(plan, fetched=check.fetch))
         return 0
 
-    failures = apply_updates(plan)
+    failures = [*unchecked, *apply_updates(plan)]
     if failures:
         log.error('\n%d step(s) failed:', len(failures))
         for failure in failures:

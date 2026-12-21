@@ -716,3 +716,36 @@ def test_pack_drift_is_applied_and_resynced(up: ModuleType, monkeypatch: pytest.
     assert up.apply_updates(up.plan_from([status])) == []
     assert applied == [('codex',)]
     assert runs == [1]
+
+
+# --------------------------------------------------------------------------- #
+# a check that could not run is a failure, not "up to date"
+# --------------------------------------------------------------------------- #
+def test_npm_lookup_failure_is_a_failed_status(up: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(up, 'npm_latest', lambda name, ref: None)
+    srv = server(up, {'manager': 'npm', 'name': 'pkg'})
+    assert up.npm_status(srv, up.Check(fetch=True)).failed
+
+
+def test_git_inspection_failure_is_a_failed_status(up: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(up, 'git_info', lambda path, do_fetch: up.GitError('fetch failed: boom'))
+    status = up.git_status(server(up, {'manager': 'git', 'path': '/nowhere'}), up.Check(fetch=True))
+    assert status.failed
+    assert 'fetch failed: boom' in status.text
+
+
+def test_uv_check_failure_marks_every_uv_tool_failed(up: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_sh(up, monkeypatch, {'outdated': (2, '', 'error: no network\n')})
+    with pytest.raises(up.UvCheckError, match='no network'):
+        up.uv_outdated(['uv'])
+    check = up.run_uv_check(('uv',), fetch=True)
+    assert check.uv_error == 'error: no network'
+    status = up.uv_tool_status(server(up, {'manager': 'uv-tool', 'name': 'ruff'}), check)
+    assert status.failed
+    assert status.updates == ()
+
+
+def test_failed_checks_lists_only_failed_rows(up: ModuleType) -> None:
+    a = server(up, {'manager': 'npm', 'name': 'a'})
+    rows = [(a, up.Status('npm lookup failed', failed=True)), (a, up.Status('up to date'))]
+    assert up.failed_checks(rows) == [f'{a.name}: npm lookup failed']
