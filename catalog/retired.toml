@@ -14,7 +14,9 @@
 #   hook_commands exact shell commands of retired hooks (scrubbed from the
 #                 managed event maps)
 
-mcp           = ["notion", "m365-local", "obscura", "playwright", "spotify", "iMCP", "solidcraft", "solidcraft-live"]
+# iMCP is not retired: the app stays on the Mac (Homebrew cask) and may connect
+# itself to a client. No catalog entry adds it, and none here removes it.
+mcp           = ["notion", "m365-local", "obscura", "playwright", "spotify", "solidcraft", "solidcraft-live"]
 skills        = ["demo-gif", "example-skill", "peek"]
 plugins       = ["context-mode", "caveman", "ponytail", "prismantis", "frontend-design", "pstack", "context7"]
 instructions  = []
