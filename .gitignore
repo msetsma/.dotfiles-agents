@@ -5,6 +5,9 @@
 # machine-local catalog values (copy catalog/local.toml.example)
 catalog/local.toml
 
+# machine-local mise settings
+mise.local.toml
+
 # Python environments, caches, build artifacts
 .venv/
 *.egg-info/
