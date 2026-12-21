@@ -3,7 +3,9 @@
 bin/clean-python resolves the binary and the config; ruff runs from the file's
 package directory (cwd) so a user-level config resolves `src` the same way a
 plain `ruff check` there would. Without a config, `--isolated` keeps a stray
-config in a parent directory from leaking in. Lint always passes
+config in a parent directory from leaking in. An explicit `--config` stops ruff
+from reading requires-python, so the gate passes `--target-version`
+(pygate/target_version.py). Lint always passes
 `--ignore-noqa`: a suppression is not a fix.
 
 Texts go through stdin with `--stdin-filename`, so the committed baseline is
@@ -44,6 +46,7 @@ class Ruff:
     binary: str
     cwd: Path
     config: Path | None
+    target_version: str | None = None
 
 
 def _relative(ruff: Ruff, path: Path) -> str:
@@ -62,9 +65,10 @@ class Outcome:
 def _run(ruff: Ruff, args: Sequence[str], stdin: str | None = None, *, may_fail: bool = False) -> Outcome:
     """Run ruff; raise RuffError when it cannot run, or when it fails (exit 2) unless `may_fail`."""
     config = ['--config', str(ruff.config)] if ruff.config else ['--isolated']
+    target = ['--target-version', ruff.target_version] if ruff.target_version else []
     try:
         done = subprocess.run(
-            [ruff.binary, *args, *config],
+            [ruff.binary, *args, *config, *target],
             cwd=ruff.cwd,
             input=None if stdin is None else stdin.encode('utf-8'),
             capture_output=True,

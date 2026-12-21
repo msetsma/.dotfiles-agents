@@ -50,6 +50,7 @@ from pygate.errors import GateError
 from pygate.gate import Phase, Request, run_gate
 from pygate.ruff import Ruff
 from pygate.session import changed_python_files, session_start
+from pygate.target_version import target_version
 
 
 __all__ = ['main']
@@ -74,7 +75,8 @@ def _parser() -> argparse.ArgumentParser:
 
 def _request(args: argparse.Namespace) -> Request:
     scope = Scope(args.file.resolve(), args.package.resolve(), args.scan_root.resolve())
-    ruff = Ruff(args.ruff, scope.package, args.config)
+    target = target_version(scope.package, args.scan_root.resolve(), args.config)
+    ruff = Ruff(args.ruff, scope.package, args.config, target)
     return Request(scope, ruff, args.phase, fix=args.fix, format_check=args.format_check)
 
 

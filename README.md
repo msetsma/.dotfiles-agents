@@ -352,6 +352,9 @@ To redraw the diagram, run this from `docs/`:
    - no commented-out code (`ERA`)
 
    `# noqa` comments are ignored.
+
+   The Python version comes from the project's `requires-python`, unless the
+   ruff config sets `target-version`.
 2. **`bin/python_gate.py`** (code in `bin/pygate/`) checks what ruff can't:
 
    | Code | Check |
