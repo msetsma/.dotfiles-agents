@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from agent_profile import deep_merge, is_selected, select_clients, split_command
-from agentsync import common
+from agentsync import catalog, common
 from agentsync.catalog import LOADERS, load_catalogs, load_mcp
 from agentsync.common import build_context, load_local
 from agentsync.skills import sync_skills
@@ -101,7 +101,9 @@ def test_client_override_deep_merges() -> None:
     assert CLIENTS['claude-desktop']['mcp']['inject_path'] == '/opt/homebrew/bin'  # input untouched
 
 
-def test_mcp_override_replaces_clients_and_merges_env() -> None:
+def test_mcp_override_replaces_clients_and_merges_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    # [serve] needs a token the synthetic local lacks; on macOS it would abort before the override is checked.
+    monkeypatch.setattr(catalog, 'SERVE_PLATFORM', False)
     local = {'mcp': {'browser': {'clients': ['claude-code']}, 'notes': {'env': {'VAULT_PATH': 'C:/vault'}}}}
     base = load_mcp(build_context(load_local()), {})
     mcp = load_mcp(build_context(local), local)
@@ -120,7 +122,8 @@ def test_split_command(command: str | list[str], expected: tuple[str, list[str]]
     assert split_command(command) == expected
 
 
-def test_list_command_prefixes_args() -> None:
+def test_list_command_prefixes_args(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(catalog, 'SERVE_PLATFORM', False)
     local = {'commands': {'npx': ['cmd', '/c', 'npx']}}
     srv = load_mcp(build_context(local), local)['azure']
     assert srv['command'] == 'cmd'
