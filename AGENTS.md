@@ -170,10 +170,12 @@ Launch commands:
 
 Each path is a clone of the server's repo; `make agent-update` creates it.
 
-`entra-mcp` also ships a daily-use `entra` CLI, so it's a uv tool install:
+`entra-mcp` also ships a daily-use `entra` CLI, so it's an editable uv tool
+install. The `build` step in `catalog/mcp/entra-mcp.toml` owns it, and
+`make agent-update` runs it after each clone or pull:
 
 ```sh
-uv tool install --editable ~/.dotfiles-agents/vendor/entra-mcp --with fastmcp   # provides `entra` and `entra-mcp`
+uv tool install --managed-python --reinstall --editable . --with fastmcp   # in vendor/entra-mcp; provides `entra` and `entra-mcp`
 ```
 
 ### opencode

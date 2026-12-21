@@ -14,3 +14,8 @@ args    = []
 manager = "git"
 repo    = "msetsma/entra-mcp"
 path    = "${AGENT_HOME}/vendor/entra-mcp"
+# The checkout is also an editable uv tool that provides `entra` and `entra-mcp`.
+# This step owns that install: it reruns after each clone or pull, and pins a
+# uv-managed Python so the tool keeps uv's stable minor-version link (uv.toml
+# prefers system Pythons, whose folders change with every patch release).
+build   = [["uv", "tool", "install", "--managed-python", "--reinstall", "--editable", ".", "--with", "fastmcp"]]

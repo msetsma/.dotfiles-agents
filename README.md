@@ -23,8 +23,8 @@ make agent-update  # clone my MCP server repos into vendor/
 make agent-check   # show what sync would change, and what is installed outside the catalog
 make sync          # write the catalog into every agent
 
-# one time: entra-mcp runs as a uv tool, which also gives you the `entra` CLI
-uv tool install --editable ~/.dotfiles-agents/vendor/entra-mcp --with fastmcp
+# entra-mcp runs as an editable uv tool, which also gives you the `entra` CLI;
+# agent-update installs it with the build step in catalog/mcp/entra-mcp.toml
 ```
 
 My own MCP servers and Claude Code mods each live in their own repo under
