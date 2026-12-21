@@ -14,11 +14,11 @@ third-party), skills, skill packs, plugins, hooks, instructions, and pi packages
 Inventory (one table per kind) is the human index. No catalog entry, no
 resource.
 
-Then run `make sync` to push the catalog into every
+Then run `mise run sync` to push the catalog into every
 agent. See [README.md](README.md) for the merge-vs-symlink model and
-[`bin/agent_sync.py`](bin/agent_sync.py) (entry point) plus
-[`bin/agentsync/`](bin/agentsync/) (one module per resource kind) for the
-engine. Don't hand-edit the agent
+[`mise.toml`](mise.toml), [`bin/skill_sync.py`](bin/skill_sync.py),
+[`bin/config_sync.py`](bin/config_sync.py), and [`bin/agentkit/`](bin/agentkit/)
+for the sync tools. Don't hand-edit the agent
 config files (`~/.claude.json`, `~/.codex/config.toml`, the Claude Desktop
 config); edit the catalog instead.
 
@@ -32,10 +32,9 @@ and skips `personal`. With
 of its configured paths exists, so Claude Code always matches (the parent of
 `~/.claude.json` is home).
 
-Servers carry a `[package]` block; `make agent-outdated` reports newer
-
-npm/uv/git versions and uncloned server repos, `make agent-update` applies them
-and then re-syncs. Prefer `ref = "latest"` (float) unless you need a specific
+Servers carry a `[package]` block; `mise run outdated` reports newer
+npm/uv/git versions and uncloned server repos, `mise run update` applies them,
+refreshes skill packs, and re-syncs. Prefer `ref = "latest"` (float) unless you need a specific
 version. A `git` package may list `build` steps (argv lists, `argv[0]` mapped
 through `[commands]`) that run after each clone or pull until one succeeds at
 the current HEAD; `manager = "manual"` marks a binary or app updated by hand.
@@ -82,7 +81,7 @@ When adding a kind, add it to `KINDS` and gate it where it is synced.
 
 - **One server = one repo** under github.com/msetsma, self-contained
   (`pyproject.toml`, `README.md`, `src/` or `server.py`, `tests/`). Its catalog
-  entry names the repo, and `make agent-update` clones it into
+  entry names the repo, and `mise run update` clones it into
   `vendor/<repo>/` (gitignored). Commit server changes in the server repo, not
   here.
 - **Python + `uv`.** `requires-python = ">=3.14"`. Run via
@@ -97,7 +96,7 @@ When adding a kind, add it to `KINDS` and gate it where it is synced.
   accept `--transport http --port N`, bind 127.0.0.1 only, and reject any
   request without `Authorization: Bearer $MCP_BEARER_TOKEN`. Ports are
   8101-8199, minus 8181 (qmd). After pulling new server code, run
-  `make serve-restart`.
+  `mise run serve:restart`.
 - **Read-only by default.** Annotate tools with
   `ToolAnnotations(read_only_hint=True, ...)` so clients can skip confirmation.
   Any write tool must be called out explicitly in the server README.
@@ -119,9 +118,10 @@ Alongside servers, the catalog owns six more kinds:
   `catalog/skills/<name>/SKILL.md` (content), symlinked into each listed client's
   skills directory. Never hand-edit a client's skills dir; edit the catalog.
 - **Skill packs**: `catalog/skillpacks/<name>.toml` with a GitHub `repo`, a branch
-  `ref` and `clients`. Sync installs a missing pack with `npx skills add --copy`;
-  `make agent-update` refreshes it. Add packs here, not with `npx skills add`.
-  pstack comes from `msetsma/pstack-t3` (`dist`), never from upstream's plugin.
+  `ref` and `clients`. `mise run sync` copies each pack from a cached git clone;
+  `mise run update` (or `mise run skills:update`) refreshes it. Add packs here,
+  not with `npx skills add`. pstack comes from `msetsma/pstack-t3` (`dist`),
+  never from upstream's plugin.
 - **Plugins**: a Claude Code plugin is a `catalog/plugins/<name>.toml` with
   `plugin = "<name>@<marketplace>"` and a `[marketplace]` block; sync merges
   it into `~/.claude/settings.json` and runs `claude plugin install`. Every
@@ -264,8 +264,8 @@ snippets above.
    `${AGENT_HOME}/vendor/<repo>` and a package block:
    `[package]`, `manager = "git"`, `repo = "msetsma/<repo>"`,
    `path = "${AGENT_HOME}/vendor/<repo>"`.
-4. `make agent-update` to clone it into `vendor/<repo>/`.
-5. `make agent-check`, then `make sync`, and confirm it connects
+4. `mise run update` to clone it into `vendor/<repo>/`.
+5. `mise run check`, then `mise run sync`, and confirm it connects
    (`claude mcp list`, or the client's MCP panel).
 
 6. Add a row to the Inventory tables in `README.md`.

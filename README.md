@@ -13,38 +13,40 @@ plugin, hook, instruction and pi package is written down once in
 ## Usage
 
 ```sh
-git clone git@github.com:msetsma/.dotfiles-agents.git
-cd .dotfiles-agents
+git clone git@github.com:msetsma/.dotfiles-agents.git ~/.dotfiles-agents
+cd ~/.dotfiles-agents
+mise trust
 
-make               # list the commands (same as `make help`)
+mise tasks          # list all tasks
 # the server repos are private: clone them with the personal key (see below)
 export GIT_SSH_COMMAND="ssh -F /dev/null -i ~/.ssh/id_ed25519_personal -o IdentitiesOnly=yes -o HostName=ssh.github.com -p 443"
-make agent-update  # clone my MCP server repos into vendor/
-make agent-check   # show what sync would change, and what is installed outside the catalog
-make sync          # write the catalog into every agent
+mise run update     # clone/update MCP server repos into vendor/, refresh skill packs, and sync
+mise run check      # dry-run: show what sync would change
+mise run sync       # write the catalog into every agent
 
 # entra-mcp runs as an editable uv tool, which also gives you the `entra` CLI;
-# agent-update installs it with the build step in catalog/mcp/entra-mcp.toml
+# mise run update installs it with the build step in catalog/mcp/entra-mcp.toml
 ```
 
 My own MCP servers and Claude Code mods each live in their own repo under
 [github.com/msetsma](https://github.com/msetsma). Each server's catalog entry
-names its repo. `make agent-update` clones any missing repo into `vendor/`,
+names its repo. `mise run update` clones any missing repo into `vendor/`,
 which git ignores. A machine whose profile leaves a server out never clones it.
 
 The repos are private. On this machine, plain `git@github.com` logs in as the
 work account. `~/.gitconfig-personal` only works inside a clone that already
-exists, so the first `make agent-update` needs the personal key in
+exists, so the first `mise run update` needs the personal key in
 `GIT_SSH_COMMAND`. After that, pulls pick up the personal key on their own.
 
 ## Layout
 
 ```
 .dotfiles-agents/
+├── mise.toml               # task runner (check, sync, outdated, update, githooks, serve:restart)
 ├── catalog/                # the one place every resource is defined
 │   ├── mcp/*.toml          # MCP servers (mine and third-party)
 │   ├── skills/<name>.toml  # skills (text in <name>/SKILL.md)
-│   ├── skillpacks/*.toml   # whole repos of skills, installed with `npx skills`
+│   ├── skillpacks/*.toml   # whole repos of skills, copied from a cached git clone
 │   ├── plugins/<name>.toml # Claude Code plugins
 │   ├── hooks/<name>.toml   # Claude Code and Codex hooks
 │   ├── instructions/*.toml # per-agent prompts (text in <name>.md)
@@ -54,15 +56,18 @@ exists, so the first `make agent-update` needs the personal key in
 │   ├── external.toml       # items other apps install, which sync should not report
 │   ├── local.toml          # this machine's settings and secrets (not in git)
 │   └── retired.toml        # resources sync removes from every agent
-├── bin/                    # agent-sync, agent-update, clean-python (+ python_gate.py)
-│   ├── agent_sync.py       # sync entry point (agent-sync runs it)
-│   └── agentsync/          # sync code: one module per resource kind, plus common.py
+├── bin/
+│   ├── skill_sync.py       # skills and skill packs (over bin/skillsync/ and bin/agentkit/)
+│   ├── config_sync.py      # serve, instructions, mcp, hooks and marketplace plugins
+│   ├── agentkit/           # shared catalog, context, atomic I/O, ownership record and per-kind modules
+│   ├── agent_update.py     # npm, uv, git vendor repos and databricks updates
+│   └── clean-python        # Python quality gate (ruff + ty + pygate)
 ├── githooks/               # global git hooks: the Python check on commit, then the repo's own hooks
 ├── mods/                   # the msetsma-mods marketplace: lists each mod's GitHub repo
 ├── docs/                   # design notes (sync does not read them)
 ├── mcp/
 │   └── databricks-mcp/     # pins the Databricks MCP from ai-dev-kit
-└── vendor/                 # not in git; server repos cloned by `make agent-update`
+└── vendor/                 # not in git; server repos cloned by `mise run update`
     ├── notes-mcp/
     ├── sharepoint-mcp/
     ├── teams-mcp/
@@ -73,26 +78,31 @@ exists, so the first `make agent-update` needs the personal key in
 
 ```mermaid
 flowchart LR
-  C[catalog/] --> S[bin/agent-sync]
-  S -- merge --> M[MCP + hooks in shared client configs]
-  S -- symlink --> P[skills/ and plugins/ dirs]
-  S -- block --> I[global AGENTS.md / CLAUDE.md]
+  C[catalog/] --> CS[bin/config_sync.py]
+  C --> SS[bin/skill_sync.py]
+  CS -- merge --> M[MCP, hooks & plugins in shared client configs]
+  CS -- block --> I[global AGENTS.md / CLAUDE.md]
+  CS -- launchd --> L[macOS LaunchAgents for served servers]
+  SS -- symlink / copy --> P[skills/ folders]
 ```
 
-`bin/agent-sync` reads the catalog and writes it into each agent in one of four
-ways:
+`mise run sync` runs two small Python tools (`bin/skill_sync.py` and
+`bin/config_sync.py`) that read the catalog and write into each agent in one of
+four ways, recording what they wrote in `~/.local/state/dotfiles-agents/`
+(`skills-owned.json` and `config-owned.json`) so removed or profile-excluded
+entries are cleaned up without touching hand-made entries:
 
 | Way         | Used for           | What it does                                                       |
 |-------------|--------------------|--------------------------------------------------------------------|
-| **merge**   | MCP servers, hooks, pi packages, Claude Code plugins | Rewrites only the part of the file sync owns. The rest of the file stays as it is. |
-| **symlink** | skills             | Links each item into the agent's folder.                           |
-| **block**   | instructions       | Replaces one marked section of the agent's global file.           |
-| **install** | skill packs        | Runs `npx skills add --copy` for an agent that is missing any of the pack's skills. |
+| **merge**   | MCP servers, hooks, Claude Code plugins | Rewrites only the entries owned by the catalog. Hand-made entries and Codex `tools` approvals stay untouched. |
+| **symlink** | skills             | Links each catalog skill into the agent's folder.                  |
+| **copy**    | skill packs        | Clones each pack once into the state cache and copies its skills into each client (Antigravity skips linked skills). |
+| **block**   | instructions       | Replaces one marked section of the agent's global file.            |
 
 `catalog/clients.toml` has one `[<client>.<kind>]` block for each kind an agent
 supports. Sync skips a kind with no block, and warns if a catalog item lists an
 agent that can't take it. Sync never rewrites a JSON or JSONC config that has
-comments in it. It prints the entries for you to add by hand instead.
+comments in it, and never logs rendered entries or tokens.
 
 ## Clients
 
@@ -219,7 +229,7 @@ args = ["--transport", "http", "--port", "8103"]  # added to the [launch] args
 # clients = ["claude-code"]                       # default: the server's clients
 ```
 
-What `make sync` does for it:
+What `mise run sync` does for it:
 
 1. Writes `~/Library/LaunchAgents/local.mcp.<name>.plist` (only you can read
    it; logs go to `~/.cache/mcp/`) and starts it with `launchctl bootstrap`.
@@ -228,13 +238,13 @@ What `make sync` does for it:
 3. Reloads the plist when it changes. Removing `[serve]` stops it and deletes it.
 
 Claude Desktop ignores URL entries, and the Codex merge skips remote servers, so
-both still start their own copy. `make agent-check` only shows the plan.
+both still start their own copy. `mise run check` only shows the plan.
 
 The token is `MCP_SERVE_TOKEN` under `[vars]` in `catalog/local.toml`, one per
 machine. Sync hands it to each server as `MCP_BEARER_TOKEN`, and the server
 rejects any request without it (401). The server must support
 `--transport http --port N`. After you pull new server code, run
-`make serve-restart`, or launchd keeps running the old code.
+`mise run serve:restart`, or launchd keeps running the old code.
 
 To check a shared server, run `launchctl print gui/$UID/local.mcp.<name>` and
 `claude mcp list`.
@@ -479,8 +489,8 @@ Servers have a `[package]` block. npm launch args use a `{{package}}`
 placeholder that sync fills in.
 
 ```sh
-make agent-outdated   # show what has updates
-make agent-update     # apply them, then sync every agent
+mise run outdated   # show what has updates
+mise run update     # apply package updates, refresh skill packs, then sync
 ```
 
 | manager      | How it updates                                                    |
@@ -489,7 +499,7 @@ make agent-update     # apply them, then sync every agent
 | `uv-tool`    | `uv tool upgrade <tool>`                                          |
 | `uv-project` | Bumps the pinned git tag and re-locks                             |
 | `git`        | `git pull --ff-only`. Clones the `repo` into `path` if missing. A repo pinned to a tag or with no upstream is reported as manual. |
-| `skills`     | Skill packs: reinstalls when the branch's skills differ, then removes dropped ones |
+| `skills`     | Skill packs: fetched by `mise run skills:update` into the state cache and copied into each client |
 | `source`     | Always current (runs from a working copy)                         |
 | `manual`     | A binary or app you update by hand. Not tracked (`name` can label it). |
 | `remote`     | A hosted server. Nothing to do.                                   |
@@ -499,7 +509,7 @@ for example `build = [["npm", "ci"], ["npm", "run", "build"]]`. The first word
 of each step goes through `[commands]`, so `local.toml` can point `npm` at a
 specific Node. A build that works saves HEAD in `.git/agent-update-build`. Until
 that matches the current HEAD, the report shows `(build pending)` and
-`make agent-update` tries the build again.
+`mise run update` tries the build again.
 
 Other report messages:
 
@@ -508,43 +518,28 @@ Other report messages:
 - `on <branch>, not <default>`: the clone isn't on its default branch.
 - `manual (not tracked)`
 
-## skill-sync (built, not live)
+## Cutover from the old engine
 
-`bin/skill_sync.py` is the replacement for the `skills` and `skillpacks` kinds of
-`agent-sync`, built beside the engine for step 9 of the dotfiles migration. It
-reads the same catalog and the same `catalog/local.toml`, links each catalog
-skill into its clients, and copies each skill pack into its clients from one
-shallow git clone kept in `~/.local/state/dotfiles-agents/packs/`. No Node and
-no `skills` CLI. What it wrote is listed in
-`~/.local/state/dotfiles-agents/skills-owned.json`, so it removes a skill that
-left the catalog, the profile or the pack's branch, and nothing else.
-
-```sh
-mise run skills:check    # dry run
-mise run skills:apply    # link and copy
-mise run skills:update   # fetch each pack's branch again, then apply
-```
-
-mise only runs these tasks. Its own `[skills]` support is not used: on Windows
-it cannot store the live pack (path length), it links where Antigravity needs
-copies, and it does not adopt or repair links it did not record.
-
-It acts on a kind only after `catalog/local.toml` hands that kind over; until
-then `skills:apply` skips it and `skills:check` previews it:
+The replacement tools (`bin/skill_sync.py` and `bin/config_sync.py`) act on a
+kind only after `catalog/local.toml` hands that kind over under `[kinds]`
+(`skills`, `skillpacks`, `instructions`, `mcp`, `hooks`, `marketplace`,
+`serve`):
 
 ```toml
 [kinds]
-skills     = false
-skillpacks = false
+skills       = false
+skillpacks   = false
+instructions = false
+mcp          = false
+hooks        = false
+marketplace  = false
+serve        = false
 ```
 
-To cut over on one machine: `make agent-update` (so the installed pack matches
-its branch), `mise trust`, `mise run skills:check` (expect "no changes" for every
-folder), add the two `[kinds]` lines, `mise run skills:apply`, then
-`make agent-check` (both kinds read "off"). The first apply adopts the engine's
-links and copies as they are. The way back: remove the two lines and run
-`make sync`; the engine keeps the links and installs the pack again over the
-copies. `bin/tests/test_skill_sync_*.py` hold the fixtures that compare the two.
+Windows is cut over on every active kind. To cut over on another machine:
+`mise trust`, `mise run check` (expect "no changes" for every target), add the
+`[kinds]` lines, then run `mise run sync` twice (the second run reports
+"already in sync").
 
 ## Adding or changing a resource
 
@@ -552,7 +547,7 @@ copies. `bin/tests/test_skill_sync_*.py` hold the fixtures that compare the two.
    add `tags = ["work"]` or `["macos"]` if it shouldn't go to every machine. For
    my own server, make its repo under github.com/msetsma, point `[package]` at
    it (`manager = "git"`, `repo`, `path = "${AGENT_HOME}/vendor/<repo>"`), and
-   run `make agent-update` to clone it.
+   run `mise run update` to clone it.
 2. **Skill:** add `catalog/skills/<name>.toml` and
    `catalog/skills/<name>/SKILL.md`. Tag it `macos` if it needs Mac-only tools.
 3. **Skill pack:** add `catalog/skillpacks/<name>.toml` (`repo`, `ref`,
@@ -560,12 +555,11 @@ copies. `bin/tests/test_skill_sync_*.py` hold the fixtures that compare the two.
 4. **Hook:** add `catalog/hooks/<name>.toml`.
 5. **Plugin:** add `catalog/plugins/<name>.toml` with `plugin` and a
    `[marketplace]` block for Claude Code.
-
 6. **Instruction:** add `catalog/instructions/<name>.toml` and `<name>.md`.
 7. **pi package:** add `catalog/packages/<name>.toml` (`source = "npm:..."`,
    `clients = ["pi"]`). Don't run `pi install` yourself.
-8. **Something another app installs:** see [Unmanaged items](#unmanaged-items).
-9. **Removing something:** see [Removing things](#removing-things).
-10. Run `make agent-check`, then `make sync`.
-11. Add or update its row in the [Inventory](#inventory). Every server, skill,
+8. **Removing something:** remove it from the catalog (or add it to
+   `catalog/retired.toml` so other machines scrub it too).
+9. Run `mise run check`, then `mise run sync`.
+10. Add or update its row in the [Inventory](#inventory). Every server, skill,
     skill pack, plugin, hook, instruction and package has one.
