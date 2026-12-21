@@ -14,8 +14,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from agentkit.ownership import Record
+
 from . import tree
-from .ownership import Record
 
 
 __all__ = ['COPY', 'LINK', 'Job', 'Plan', 'apply', 'plan', 'report']

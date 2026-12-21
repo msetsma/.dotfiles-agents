@@ -40,9 +40,10 @@ from pathlib import Path
 # Sibling package, importable even when the script dir is not on sys.path (-P).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from skillsync import packs, reconcile
-from skillsync.catalog import KINDS, Block, Catalog, load_catalog
+from agentkit.source import Block
+from skillsync.catalog import KINDS, Catalog, load_catalog
 from skillsync.errors import PackError, SkillSyncError
-from skillsync.ownership import Record, load_record, save_record
+from agentkit.ownership import Record, load_record, save_record
 from skillsync.reconcile import COPY, LINK, Job, Plan
 
 
@@ -89,14 +90,14 @@ def _pack_sources(catalog: Catalog, blocks: Sequence[Block], places: Places, *, 
 def _block_jobs(block: Block, catalog: Catalog, places: Places, sources: dict, record: Record) -> list[Job]:
     if block.kind == 'skills':
         wanted = {skill.name: skill.source for skill in catalog.skills_for(block.client)}
-        return [Job(block.client, block.kind, block.base, 'skills', LINK, wanted)]
+        return [Job(block.client, block.kind, block.path, 'skills', LINK, wanted)]
     jobs = []
     for pack in catalog.packs_for(block.client):
         group = f'pack:{pack.name}'
-        first = not record.has_seen(block.base, group)
+        first = not record.has_seen(block.path, group)
         adopted = packs.legacy_names(pack, places.legacy_lock) if first else frozenset()
         if pack.name in sources:
-            jobs.append(Job(block.client, block.kind, block.base, group, COPY, sources[pack.name], adopted))
+            jobs.append(Job(block.client, block.kind, block.path, group, COPY, sources[pack.name], adopted))
     return jobs
 
 
@@ -108,7 +109,7 @@ def build_jobs(catalog: Catalog, kinds: frozenset[str], places: Places, record: 
 
 
 def _check_within(root: Path, catalog: Catalog, places: Places) -> None:
-    used = [places.state, places.legacy_lock, *(block.base for block in catalog.blocks)]
+    used = [places.state, places.legacy_lock, *(block.path for block in catalog.blocks)]
     outside = [str(path) for path in used if not path.resolve().is_relative_to(root.resolve())]
     if outside:
         raise SkillSyncError(f'--within {root}: these are outside it: {", ".join(outside)}')

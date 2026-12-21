@@ -1,11 +1,10 @@
-"""The ownership record: every link and copy skill-sync wrote, per client folder.
+"""The ownership record: every link, copy and config entry a tool wrote, per target.
 
-A copy carries no mark of who made it, so removal needs a list. The record is one
-JSON file outside the client folders. It is written whole to a temporary file and
-moved into place, so a reader sees the old record or the new one, never half of
-one. Before a run touches a folder it writes the names it is about to touch as
-``pending``; a run that dies leaves them there, and the next run treats them as
-its own and finishes the job.
+A copy or a config entry carries no mark of who made it, so telling ours from a
+hand-made one needs a list. The record is one JSON file outside the client
+folders, written atomically. Before a run touches a target it writes the names it
+is about to touch as ``pending``; a run that dies leaves them there, and the next
+run treats them as its own and finishes the job.
 """
 
 from __future__ import annotations
@@ -17,12 +16,13 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .errors import RecordError
+from .files import write_atomic
 
 
 __all__ = ['Record', 'load_record', 'save_record']
 
 VERSION = 1
-# (folder, group, name): group is "skills" or "pack:<name>".
+# (target, group, name): the target is a folder or a file; the group is "skills", "pack:<name>" or a kind.
 type Key = tuple[str, str, str]
 
 
@@ -32,7 +32,7 @@ def folder_key(base: Path) -> str:
 
 @dataclass(frozen=True)
 class Record:
-    """What skill-sync owns. ``seen`` holds each (folder, group) a run has finished once."""
+    """What a tool owns. ``seen`` holds each (target, group) a run has finished once."""
 
     owned: frozenset[Key] = frozenset()
     pending: frozenset[Key] = frozenset()
@@ -100,10 +100,4 @@ def save_record(path: Path, record: Record) -> None:
         'pending': _nested(record.pending),
         'seen': sorted(record.seen),
     }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + '.partial')
-    with open(partial, 'w', encoding='utf-8', newline='\n') as fh:
-        fh.write(json.dumps(doc, indent=2) + '\n')
-        fh.flush()
-        os.fsync(fh.fileno())
-    Path(partial).replace(path)
+    write_atomic(path, json.dumps(doc, indent=2) + '\n')

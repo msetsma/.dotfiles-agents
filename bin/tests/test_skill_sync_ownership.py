@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 import skill_sync
+from agentkit.ownership import Record, load_record, save_record
 from skillsync import tree
 from skillsync.errors import RecordError, SkillSyncError
-from skillsync.ownership import Record, load_record, save_record
 
 from skill_fixtures import CLIENTS, World, add_skill, snapshot
 
