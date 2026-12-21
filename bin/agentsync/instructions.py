@@ -23,8 +23,8 @@ __all__ = [
 # --------------------------------------------------------------------------- #
 # instructions (managed markdown block in a shared file)
 # --------------------------------------------------------------------------- #
-# Clients read a single global instruction file (opencode: AGENTS.md, Claude
-# Code: CLAUDE.md, Codex: AGENTS.md). There is no subtree to key into, so the
+# Clients read a single global instruction file (Claude Code: CLAUDE.md,
+# Codex: AGENTS.md). There is no subtree to key into, so the
 # catalog owns one delimited region and everything outside it is left alone.
 INSTR_BEGIN = '<!-- dotfiles-agents:begin (managed by agent-sync; edit catalog/instructions/ instead) -->'
 INSTR_END = '<!-- dotfiles-agents:end -->'

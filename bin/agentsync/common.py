@@ -31,7 +31,6 @@ __all__ = [
     'expand',
     'load_local',
     'load_toml',
-    'opcodeify',
     'read_json_config',
     'refuse_commented',
     'report',
@@ -135,11 +134,6 @@ def expand(value: object, ctx: Mapping[str, Any]) -> object:
     if isinstance(value, dict):
         return {k: expand(v, ctx) for k, v in value.items()}
     return value
-
-
-def opcodeify(value: str) -> str:
-    """Opencode spells env references ``{env:VAR}`` instead of ``${VAR}``."""
-    return ENV_REF.sub(lambda match: f'{{env:{match.group(1)}}}', value)
 
 
 # --------------------------------------------------------------------------- #

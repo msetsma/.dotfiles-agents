@@ -45,7 +45,7 @@ exists, so the first `make agent-update` needs the personal key in
 │   ├── mcp/*.toml          # MCP servers (mine and third-party)
 │   ├── skills/<name>.toml  # skills (text in <name>/SKILL.md)
 │   ├── skillpacks/*.toml   # whole repos of skills, installed with `npx skills`
-│   ├── plugins/<name>.toml # opencode plugins (<name>.ts) and Claude Code plugins
+│   ├── plugins/<name>.toml # Claude Code plugins
 │   ├── hooks/<name>.toml   # Claude Code and Codex hooks
 │   ├── instructions/*.toml # per-agent prompts (text in <name>.md)
 │   ├── packages/*.toml     # pi packages (folder made with the first one)
@@ -85,7 +85,7 @@ ways:
 | Way         | Used for           | What it does                                                       |
 |-------------|--------------------|--------------------------------------------------------------------|
 | **merge**   | MCP servers, hooks, pi packages, Claude Code plugins | Rewrites only the part of the file sync owns. The rest of the file stays as it is. |
-| **symlink** | skills, opencode plugins | Links each item into the agent's folder.                       |
+| **symlink** | skills             | Links each item into the agent's folder.                           |
 | **block**   | instructions       | Replaces one marked section of the agent's global file.           |
 | **install** | skill packs        | Runs `npx skills add --copy` for an agent that is missing any of the pack's skills. |
 
@@ -98,9 +98,6 @@ comments in it. It prints the entries for you to add by hand instead.
 
 | Client         | Kind         | Location                                                          | Handling |
 |----------------|--------------|-------------------------------------------------------------------|----------|
-| opencode       | mcp          | `~/.config/opencode/opencode.jsonc`                               | merge    |
-| opencode       | plugins      | `~/.config/opencode/plugins/`                                     | symlink  |
-| opencode       | instructions | `~/.config/opencode/AGENTS.md`                                    | block    |
 | Claude Code    | mcp          | `~/.claude.json` → `mcpServers`                                   | merge    |
 | Claude Code    | skills       | `~/.claude/skills/`                                               | symlink  |
 | Claude Code    | skill packs  | `~/.claude/skills/`                                               | install  |
@@ -115,20 +112,19 @@ comments in it. It prints the entries for you to add by hand instead.
 | Antigravity    | skill packs  | `~/.gemini/config/skills/`                                        | install  |
 | pi             | packages     | `~/.pi/agent/settings.json` → `packages`                          | merge    |
 
-opencode has no skills row because it reads `~/.claude/skills/`.
 
 ## Resource kinds
 
 ```
 catalog/skills/<name>.toml       # + <name>/SKILL.md
 catalog/skillpacks/<name>.toml   # a GitHub repo and branch full of skills
-catalog/plugins/<name>.toml      # + <name>.ts, or a [marketplace] block + plugin id
+catalog/plugins/<name>.toml      # a [marketplace] block + plugin id
 catalog/hooks/<name>.toml        # event + matcher + command
 catalog/instructions/<name>.toml # + <name>.md
 catalog/packages/<name>.toml     # source + optional resource filters
 ```
 
-- **Skills and opencode plugins** are linked one by one.
+- **Skills** are linked one by one.
 - **Skill packs** name a GitHub `repo` and a branch (`ref`) that holds many
   skills. Sync installs the pack for any listed agent that is missing one of its
   skills. It never touches a pack that is complete. `make agent-update` compares
@@ -145,7 +141,7 @@ catalog/packages/<name>.toml     # source + optional resource filters
     first. Claude Code stacks mods in that order.
   - Install plugins here, never with `claude plugin install`.
 - **Hooks** are added next to any hooks you already have.
-- **Instructions** are written per agent (opencode, Claude Code, Codex) inside a
+- **Instructions** are written per agent (Claude Code, Codex) inside a
   `<!-- dotfiles-agents:begin/end -->` block.
 - **pi packages** are matched by source, without the `@version`, so packages you
   `pi install` by hand stay put. Optional `extensions`, `skills`, `prompts` and
@@ -165,8 +161,8 @@ package, add its source. On every machine, sync then removes it:
 - Claude Code plugins are turned off and uninstalled. If no other plugin uses
   that plugin's marketplace, sync removes the marketplace too.
 
-Sync does not delete skill folders it didn't make, opencode plugin files, pi
-extensions or Codex plugins. Remove those by hand.
+Sync does not delete skill folders it didn't make, pi extensions or Codex
+plugins. Remove those by hand.
 
 ## Unmanaged items
 
@@ -227,7 +223,7 @@ What `make sync` does for it:
 
 1. Writes `~/Library/LaunchAgents/local.mcp.<name>.plist` (only you can read
    it; logs go to `~/.cache/mcp/`) and starts it with `launchctl bootstrap`.
-2. Points Claude Code and opencode at `http://127.0.0.1:<port>/mcp`, with an
+2. Points Claude Code at `http://127.0.0.1:<port>/mcp`, with an
    `Authorization: Bearer` header.
 3. Reloads the plist when it changes. Removing `[serve]` stops it and deletes it.
 
@@ -263,16 +259,16 @@ Short command names like `uv`, `npx` and `entra-mcp` are looked up in
 
 | Server                                       | Origin   | Launch                                                                  | Clients                                      | Port |
 |----------------------------------------------|----------|-------------------------------------------------------------------------|----------------------------------------------|------|
-| [`sharepoint-mcp`](https://github.com/msetsma/sharepoint-mcp) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/sharepoint-mcp server.py` | opencode, Claude Code, Claude Desktop        | 8102 |
-| [`notes`](https://github.com/msetsma/notes-mcp) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/notes-mcp notes-mcp`      | opencode, Claude Code, Claude Desktop        | 8103 |
-| [`teams-browser`](https://github.com/msetsma/teams-mcp) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/teams-mcp --extra mcp teams-browser-mcp` | opencode, Claude Code, Claude Desktop        | 8101 |
-| [`entra-mcp`](https://github.com/msetsma/entra-mcp) | custom   | `entra-mcp` (uv tool)                                                   | opencode, Claude Code, Claude Desktop, Codex |      |
-| [`browser`](https://github.com/msetsma/obscura-facade) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/obscura-facade obscura-facade --stealth --allow-private-network --obscura-path ${OBSCURA}` (wraps the obscura binary, which is not registered itself) | opencode, Claude Code, Claude Desktop |      |
-| `apple-mail`                                 | external | `apple-mail-mcp` (uv tool)                                              | opencode, Claude Code, Claude Desktop        |      |
-| `databricks`                                 | external | `uv run --quiet --project ~/.dotfiles-agents/mcp/databricks-mcp databricks-mcp` | opencode, Claude Code, Claude Desktop, Codex |      |
-| `azure`                                      | external | `npx @azure/mcp@latest server start`                                    | opencode, Claude Code, Claude Desktop        |      |
-| `azure-devops`                               | external | `npx @azure-devops/mcp@latest ${ADO_ORG} -a azcli`                      | opencode, Claude Code, Claude Desktop        |      |
-| `github`                                     | external | remote `api.githubcopilot.com/mcp/`                                     | opencode, Claude Code                        |      |
+| [`sharepoint-mcp`](https://github.com/msetsma/sharepoint-mcp) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/sharepoint-mcp server.py` | Claude Code, Claude Desktop        | 8102 |
+| [`notes`](https://github.com/msetsma/notes-mcp) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/notes-mcp notes-mcp`      | Claude Code, Claude Desktop        | 8103 |
+| [`teams-browser`](https://github.com/msetsma/teams-mcp) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/teams-mcp --extra mcp teams-browser-mcp` | Claude Code, Claude Desktop        | 8101 |
+| [`entra-mcp`](https://github.com/msetsma/entra-mcp) | custom   | `entra-mcp` (uv tool)                                                   | Claude Code, Claude Desktop, Codex |      |
+| [`browser`](https://github.com/msetsma/obscura-facade) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/obscura-facade obscura-facade --stealth --allow-private-network --obscura-path ${OBSCURA}` (wraps the obscura binary, which is not registered itself) | Claude Code, Claude Desktop |      |
+| `apple-mail`                                 | external | `apple-mail-mcp` (uv tool)                                              | Claude Code, Claude Desktop        |      |
+| `databricks`                                 | external | `uv run --quiet --project ~/.dotfiles-agents/mcp/databricks-mcp databricks-mcp` | Claude Code, Claude Desktop, Codex |      |
+| `azure`                                      | external | `npx @azure/mcp@latest server start`                                    | Claude Code, Claude Desktop        |      |
+| `azure-devops`                               | external | `npx @azure-devops/mcp@latest ${ADO_ORG} -a azcli`                      | Claude Code, Claude Desktop        |      |
+| `github`                                     | external | remote `api.githubcopilot.com/mcp/`                                     | Claude Code                        |      |
 | `context7`                                   | external | `npx @upstash/context7-mcp@latest`                                      | Claude Code, Codex                           |      |
 
 </details>
@@ -300,17 +296,10 @@ Short command names like `uv`, `npx` and `entra-mcp` are looked up in
 | `python-clean-stop` | Claude Code | `Stop` | Won't let the turn end while Python written this session still fails the full gate (including vulture and ty) |
 | `example-hook` | none | `SessionStart` | Template: a hook that does nothing, to copy |
 
-### opencode plugins
-
-| Plugin | Clients | What it does |
-|---|---|---|
-| `python-clean` | opencode | Runs `bin/clean-python` after opencode writes or edits Python. Adds problems it can't fix to the tool result, asks the agent to fix them, and adds the `python_clean_skip` and `python_clean_refactor` tools |
-
 ### Instructions
 
-| Instruction | Clients | What it does |
-|---|---|---|
-| `opencode-delegation` | opencode | Hands work to subagents (explore/general) by default |
+None right now. To add one, create `catalog/instructions/<name>.toml` and
+`<name>.md`, and run `make sync`.
 
 ### Claude Code plugins
 
@@ -329,7 +318,7 @@ listed there, and run `make sync`.
 ## Python gate
 
 Tools check Python, not instructions. `bin/clean-python` runs on every Python
-file an agent writes (through the `python-clean` hooks and opencode plugin). It
+file an agent writes (through the `python-clean` hooks). It
 also runs on every staged Python file when you commit (through
 `githooks/pre-commit`), so code you write by hand gets the same check.
 
@@ -460,8 +449,8 @@ What happens to an item a profile leaves out:
 
 - An MCP server, hook, Claude Code plugin or pi package stays in the agent's
   config. Only `retired.toml` removes those.
-- Skill and opencode plugin symlinks are removed, and the instruction block is
-  rewritten without it.
+- Skill symlinks are removed, and the instruction block is rewritten without
+  it.
 
 `clients = "auto"` keeps each agent in `catalog/clients.toml` whose config
 folder exists (it checks the parent folder of each configured `path`). Claude
@@ -524,8 +513,9 @@ Other report messages:
 3. **Skill pack:** add `catalog/skillpacks/<name>.toml` (`repo`, `ref`,
    `clients`). Don't run `npx skills add` yourself.
 4. **Hook:** add `catalog/hooks/<name>.toml`.
-5. **Plugin:** add `catalog/plugins/<name>.toml`, plus `<name>.ts` for opencode,
-   or `plugin` and a `[marketplace]` block for Claude Code.
+5. **Plugin:** add `catalog/plugins/<name>.toml` with `plugin` and a
+   `[marketplace]` block for Claude Code.
+
 6. **Instruction:** add `catalog/instructions/<name>.toml` and `<name>.md`.
 7. **pi package:** add `catalog/packages/<name>.toml` (`source = "npm:..."`,
    `clients = ["pi"]`). Don't run `pi install` yourself.

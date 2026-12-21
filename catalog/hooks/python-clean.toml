@@ -17,8 +17,7 @@
 # Every file this hook checks is recorded for the companion python-clean-stop
 # hook, which adds vulture and ty and refuses to end the turn until they pass.
 #
-# The logic lives in bin/clean-python, which is shared with the opencode plugin
-# of the same name (delivered via the `plugins` kind).
+# The logic lives in bin/clean-python.
 
 name        = "python-clean"
 description = "Ruff check --fix + format agent-written Python, then report and enforce the findings the edit introduced."

@@ -19,8 +19,8 @@ agent. See [README.md](README.md) for the merge-vs-symlink model and
 [`bin/agent_sync.py`](bin/agent_sync.py) (entry point) plus
 [`bin/agentsync/`](bin/agentsync/) (one module per resource kind) for the
 engine. Don't hand-edit the agent
-config files (`~/.claude.json`, `~/.config/opencode/opencode.jsonc`,
-`~/.codex/config.toml`, the Claude Desktop config); edit the catalog instead.
+config files (`~/.claude.json`, `~/.codex/config.toml`, the Claude Desktop
+config); edit the catalog instead.
 
 Tag resources that shouldn't reach every machine: `tags = ["work"]` (work
 accounts), `["macos"]` (macOS-only apps or tools), `["personal"]` (personal
@@ -57,8 +57,8 @@ the server README is the detail.
 - **stdio transport by default.** Agents launch the process; nothing listens
   on a port. A server that many sessions should share gets a `[serve]` block
   instead: sync runs it once as a launchd LaunchAgent (`local.mcp.<name>`) on
-  `127.0.0.1:<port>` over streamable HTTP, and Claude Code and opencode
-  connect to the URL (Claude Desktop and Codex keep stdio). The server must
+  `127.0.0.1:<port>` over streamable HTTP, and Claude Code connects to the
+  URL (Claude Desktop and Codex keep stdio). The server must
   accept `--transport http --port N`, bind 127.0.0.1 only, and reject any
   request without `Authorization: Bearer $MCP_BEARER_TOKEN`. Ports are
   8101-8199, minus 8181 (qmd). After pulling new server code, run
@@ -87,11 +87,8 @@ Alongside servers, the catalog owns six more kinds:
   `ref` and `clients`. Sync installs a missing pack with `npx skills add --copy`;
   `make agent-update` refreshes it. Add packs here, not with `npx skills add`.
   pstack comes from `msetsma/pstack-t3` (`dist`), never from upstream's plugin.
-- **Plugins**: `catalog/plugins/<name>.toml` (definition) plus
-  `catalog/plugins/<name>.ts` (content), symlinked into each listed client's
-  plugins directory. This is how opencode hooks are delivered (opencode plugins,
-  not a JSON event map). A Claude Code plugin is a `catalog/plugins/<name>.toml`
-  with `plugin = "<name>@<marketplace>"` and a `[marketplace]` block; sync merges
+- **Plugins**: a Claude Code plugin is a `catalog/plugins/<name>.toml` with
+  `plugin = "<name>@<marketplace>"` and a `[marketplace]` block; sync merges
   it into `~/.claude/settings.json` and runs `claude plugin install`. Every
   Claude Code plugin comes in this way, never by hand with
   `claude plugin install`. Retire one by listing it under `plugins` in
@@ -101,8 +98,7 @@ Alongside servers, the catalog owns six more kinds:
   [`catalog/hooks/example-hook.toml`](catalog/hooks/) for the shape.
 - **Instructions**: `catalog/instructions/<name>.toml` (definition) plus
   `<name>.md` (content), merged into a marked block in each listed client's
-  global instruction file (`~/.config/opencode/AGENTS.md`, `~/.claude/CLAUDE.md`,
-  `~/.codex/AGENTS.md`). Only the marked block is rewritten; notes you write
+  global instruction file (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`). Only the marked block is rewritten; notes you write
   outside it survive. Instructions are deliberately per-client: each tool's
   vocabulary and agent names differ.
 
@@ -111,8 +107,8 @@ Alongside servers, the catalog owns six more kinds:
   `~/.pi/agent/settings.json` → `packages`. Add packages here, not with
   `pi install`; sync runs `pi update --extensions` to download them.
 
-The `python-clean` gate is the worked example: a Claude Code hook plus an
-opencode plugin over `bin/clean-python`.
+The `python-clean` gate is the worked example: two Claude Code hooks over
+`bin/clean-python`.
 
 `make agent-check` also lists items installed outside the catalog. Give each one a
 catalog entry, retire it, or allow it with a reason in `catalog/external.toml`
@@ -145,8 +141,8 @@ on a mod, clone it and run `claude --plugin-dir <clone>`. Details in
 > The snippets below are a fallback for a machine without this repo; prefer the
 > catalog.
 
-Configured clients: **opencode**, **Claude Code**, **Claude Desktop**, **Codex**
-(MCP), plus **pi** (packages only).
+Configured clients: **Claude Code**, **Claude Desktop**, **Codex** (MCP), plus
+**pi** (packages only).
 
 Always use an **absolute path to `uv`** (the mise shim) in GUI apps;
 they don't inherit your shell `PATH`. Replace the command/args with the new
@@ -176,24 +172,6 @@ install. The `build` step in `catalog/mcp/entra-mcp.toml` owns it, and
 
 ```sh
 uv tool install --managed-python --reinstall --editable . --with fastmcp   # in vendor/entra-mcp; provides `entra` and `entra-mcp`
-```
-
-### opencode
-
-Config: `~/.config/opencode/opencode.jsonc`, under `mcp.servers` (V2 does **not**
-put server names directly under `mcp`). Use `disabled: true`, not `enabled`.
-
-```sh
-opencode mcp add sharepoint-mcp --global -- \
-  /Users/msetsma/.local/share/mise/shims/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp server.py
-opencode mcp list
-```
-
-```jsonc
-"sharepoint-mcp": {
-  "type": "local",
-  "command": ["/Users/msetsma/.local/share/mise/shims/uv", "run", "--directory", "/Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp", "server.py"]
-}
 ```
 
 ### Claude Code
@@ -253,7 +231,8 @@ snippets above.
    `path = "${AGENT_HOME}/vendor/<repo>"`.
 4. `make agent-update` to clone it into `vendor/<repo>/`.
 5. `make agent-check`, then `make sync`, and confirm it connects
-   (`opencode mcp list`, `claude mcp list`, or the client's MCP panel).
+   (`claude mcp list`, or the client's MCP panel).
+
 6. Add a row to the Inventory tables in `README.md`.
 7. For anything with secrets or auth, document the one-time login step in the
    server's README.

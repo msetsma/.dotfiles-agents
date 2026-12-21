@@ -35,14 +35,7 @@ def target(tmp_path: Path) -> Path:
 
 
 def catalog(text: str = '# Delegation\n\nFan out.\n') -> dict:
-    return {
-        'opencode-delegation': {
-            'name': 'opencode-delegation',
-            'description': 'test',
-            'clients': ['opencode'],
-            'text': text,
-        }
-    }
+    return {'delegation': {'name': 'delegation', 'description': 'test', 'clients': ['claude-code'], 'text': text}}
 
 
 # --------------------------------------------------------------------------- #
@@ -80,7 +73,7 @@ def test_apply_replaces_region_and_preserves_outside() -> None:
 def test_apply_wraps_exact_unmanaged_copy() -> None:
     # Migration case: the file is the same text, just not yet marked.
     text = '# Delegation\n\nFan out.\n'
-    block = render_instruction_block({'opencode-delegation': text})
+    block = render_instruction_block({'delegation': text})
     out = apply_instruction_block(text, block)
     assert out == block + '\n'
     assert out.count('Fan out.') == 1
@@ -102,7 +95,7 @@ def test_apply_removes_block_from_empty_surroundings() -> None:
 # --------------------------------------------------------------------------- #
 def test_sync_adds_block(target: Path) -> None:
     cli = {'path': str(target)}
-    assert sync_instructions('opencode', cli, catalog(), []) is True
+    assert sync_instructions('claude-code', cli, catalog(), []) is True
     text = target.read_text()
     assert INSTR_BEGIN in text
     assert 'Fan out.' in text
@@ -110,38 +103,38 @@ def test_sync_adds_block(target: Path) -> None:
 
 def test_sync_is_idempotent(target: Path) -> None:
     cli = {'path': str(target)}
-    sync_instructions('opencode', cli, catalog(), [])
+    sync_instructions('claude-code', cli, catalog(), [])
     before = target.read_text()
-    assert sync_instructions('opencode', cli, catalog(), []) is False
+    assert sync_instructions('claude-code', cli, catalog(), []) is False
     assert target.read_text() == before
 
 
 def test_sync_reports_edit_as_changed(target: Path, capsys: pytest.CaptureFixture[str]) -> None:
     cli = {'path': str(target)}
-    sync_instructions('opencode', cli, catalog(), [])
+    sync_instructions('claude-code', cli, catalog(), [])
     capsys.readouterr()
-    assert sync_instructions('opencode', cli, catalog('# Delegation\n\nFan out HARD.\n'), []) is True
+    assert sync_instructions('claude-code', cli, catalog('# Delegation\n\nFan out HARD.\n'), []) is True
     out = capsys.readouterr().out
-    assert '~ opencode-delegation' in out
+    assert '~ delegation' in out
 
 
 def test_sync_skips_other_clients(target: Path) -> None:
     cli = {'path': str(target)}
-    # catalog entry targets opencode; asking as codex must be a no-op.
+    # catalog entry targets claude-code; asking as codex must be a no-op.
     assert sync_instructions('codex', cli, catalog(), []) is False
     assert not target.exists()
 
 
 def test_sync_removes_block_when_no_instructions(target: Path) -> None:
     cli = {'path': str(target)}
-    sync_instructions('opencode', cli, catalog(), [])
-    assert sync_instructions('opencode', cli, {}, []) is True
+    sync_instructions('claude-code', cli, catalog(), [])
+    assert sync_instructions('claude-code', cli, {}, []) is True
     assert not target.exists()
 
 
 def test_sync_honours_retired(target: Path) -> None:
     cli = {'path': str(target)}
-    assert sync_instructions('opencode', cli, catalog(), ['opencode-delegation']) is False
+    assert sync_instructions('claude-code', cli, catalog(), ['delegation']) is False
     assert not target.exists()
 
 

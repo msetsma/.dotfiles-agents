@@ -54,6 +54,6 @@ def test_merge_keeps_unmanaged_and_other_keys(tmp_path: Path) -> None:
 def test_retired_removed_and_other_clients_ignored(tmp_path: Path) -> None:
     target = tmp_path / 'settings.json'
     target.write_text(json.dumps({'packages': ['npm:old@1', 'npm:keep']}))
-    other = {'name': 'x', 'clients': ['opencode'], 'source': 'npm:x', 'filters': {}}
+    other = {'name': 'x', 'clients': ['codex'], 'source': 'npm:x', 'filters': {}}
     assert sync_packages('pi', {'path': str(target)}, {'x': other}, ['npm:old'])
     assert json.loads(target.read_text())['packages'] == ['npm:keep']

@@ -57,7 +57,6 @@ In `bin/agentsync/mcp.py`, a served server renders the same way a `kind = "remot
 already does, with url `http://127.0.0.1:<port><path>`:
 
 - `r_claude_code`: `{'type': 'http', 'url': ...}`
-- `r_opencode`: `{'type': 'remote', 'url': ...}`
 - `r_codex`: `{'url': ...}`
 - `r_claude_desktop`: check first whether the current Claude Desktop accepts `type: http` in
   `claude_desktop_config.json`. If it does not, keep stdio for Desktop. That costs one extra
@@ -98,7 +97,7 @@ sharepoint-mcp or notes, which can write:
 - Bind `127.0.0.1` only, never `0.0.0.0`.
 - Require a bearer token. Generate one per machine and store it in the untracked
   `catalog/local.toml`. Have sync inject it into the plist env and render it as an
-  `Authorization` header in client configs (opencode and Claude Code already support headers
+  `Authorization` header in client configs (Claude Code already supports headers
   for remote servers). Servers reject requests without it.
 
 ### 6. Rollout

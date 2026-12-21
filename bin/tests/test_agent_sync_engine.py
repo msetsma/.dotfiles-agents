@@ -103,12 +103,12 @@ def test_json_mcp_bad_json_dies_with_path(tmp_path: Path, capsys: pytest.Capture
 def test_jsonc_mcp_trailing_commas_parse_and_comments_are_not_destroyed(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    target = tmp_path / 'opencode.jsonc'
+    target = tmp_path / 'settings.jsonc'
     original = '{\n  // keep me\n  "mcp": {"servers": {"a": {"type": "local", "command": ["a"]},},},\n}\n'
     target.write_text(original)
-    cli = {'path': str(target), 'format': 'jsonc', 'container': ['mcp', 'servers'], 'style': 'opencode'}
+    cli = {'path': str(target), 'format': 'jsonc', 'container': ['mcp', 'servers'], 'style': 'claude-code'}
     desired = {'b': {'type': 'local', 'command': ['b']}}
-    assert sync_json_mcp('opencode', cli, desired, [])
+    assert sync_json_mcp('claude-code', cli, desired, [])
     assert target.read_text() == original
     err = capsys.readouterr().err
     assert 'comments' in err
@@ -118,12 +118,12 @@ def test_jsonc_mcp_trailing_commas_parse_and_comments_are_not_destroyed(
 def test_jsonc_dry_run_warns_that_a_real_sync_will_not_write(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    target = tmp_path / 'opencode.jsonc'
+    target = tmp_path / 'settings.jsonc'
     original = '{\n  // keep me\n  "mcp": {"servers": {}}\n}\n'
     target.write_text(original)
-    cli = {'path': str(target), 'format': 'jsonc', 'container': ['mcp', 'servers'], 'style': 'opencode'}
+    cli = {'path': str(target), 'format': 'jsonc', 'container': ['mcp', 'servers'], 'style': 'claude-code'}
     common.CONFIG.dry_run = True
-    assert sync_json_mcp('opencode', cli, {'b': {'type': 'local', 'command': ['b']}}, [])
+    assert sync_json_mcp('claude-code', cli, {'b': {'type': 'local', 'command': ['b']}}, [])
     assert target.read_text() == original
     err = capsys.readouterr().err
     assert 'comments' in err
@@ -139,10 +139,10 @@ def test_unreadable_config_dies_with_path(tmp_path: Path, capsys: pytest.Capture
 
 
 def test_jsonc_mcp_without_comments_is_written(tmp_path: Path) -> None:
-    target = tmp_path / 'opencode.jsonc'
+    target = tmp_path / 'settings.jsonc'
     target.write_text('{"mcp": {"servers": {"a": {"type": "local", "command": ["a"]},}}}')
-    cli = {'path': str(target), 'format': 'jsonc', 'container': ['mcp', 'servers'], 'style': 'opencode'}
-    assert sync_json_mcp('opencode', cli, {'b': {'type': 'local', 'command': ['b']}}, [])
+    cli = {'path': str(target), 'format': 'jsonc', 'container': ['mcp', 'servers'], 'style': 'claude-code'}
+    assert sync_json_mcp('claude-code', cli, {'b': {'type': 'local', 'command': ['b']}}, [])
     assert set(json.loads(target.read_text())['mcp']['servers']) == {'a', 'b'}
 
 
@@ -278,17 +278,17 @@ def test_clients_toml_wires_instructions_for_claude_code_and_codex() -> None:
 
 
 def test_warns_when_item_lists_client_without_kind(capsys: pytest.CaptureFixture[str]) -> None:
-    clients = {'opencode': {'mcp': {}}, 'codex': {'mcp': {}, 'skills': {}}}
-    catalogs = {'skills': {'s': {'name': 's', 'clients': ['opencode', 'codex']}}, 'mcp': {}}
-    warn_unsupported(clients, catalogs, ['opencode', 'codex'])
+    clients = {'claude-desktop': {'mcp': {}}, 'codex': {'mcp': {}, 'skills': {}}}
+    catalogs = {'skills': {'s': {'name': 's', 'clients': ['claude-desktop', 'codex']}}, 'mcp': {}}
+    warn_unsupported(clients, catalogs, ['claude-desktop', 'codex'])
     err = capsys.readouterr().err
-    assert "skills 's' lists opencode" in err
+    assert "skills 's' lists claude-desktop" in err
     assert 'codex' not in err
 
 
 def test_no_warning_for_unselected_clients(capsys: pytest.CaptureFixture[str]) -> None:
-    clients = {'opencode': {'mcp': {}}, 'codex': {'mcp': {}}}
-    catalogs = {'skills': {'s': {'name': 's', 'clients': ['opencode']}}}
+    clients = {'claude-desktop': {'mcp': {}}, 'codex': {'mcp': {}}}
+    catalogs = {'skills': {'s': {'name': 's', 'clients': ['claude-desktop']}}}
     warn_unsupported(clients, catalogs, ['codex'])
     assert capsys.readouterr().err == ''
 
@@ -349,7 +349,7 @@ SERVE_CTX = {'HOME': '/h', 'SERVE_PATH': '/h/.local/bin:/usr/bin', 'MCP_SERVE_TO
 
 
 def served(name: str = 'notes', port: int = 8103, clients: list[str] | None = None) -> dict:
-    clients = clients or ['opencode', 'claude-code', 'claude-desktop']
+    clients = clients or ['claude-code', 'claude-desktop']
     raw = {'clients': clients, 'serve': {'port': port, 'args': ['--transport', 'http', '--port', str(port)]}}
     srv = {
         'name': name,
@@ -363,12 +363,11 @@ def served(name: str = 'notes', port: int = 8103, clients: list[str] | None = No
     return srv
 
 
-def test_served_server_renders_http_for_claude_code_and_opencode_only() -> None:
+def test_served_server_renders_http_for_claude_code_only() -> None:
     srv = served()
     auth = {'Authorization': 'Bearer tok'}
     url = 'http://127.0.0.1:8103/mcp'
     assert render(srv, {'style': 'claude-code'}, 'claude-code') == {'type': 'http', 'url': url, 'headers': auth}
-    assert render(srv, {'style': 'opencode'}, 'opencode') == {'type': 'remote', 'url': url, 'headers': auth}
     desktop = render(srv, {'style': 'claude-desktop'}, 'claude-desktop')
     assert desktop['command'] == '/bin/uv'
     assert 'url' not in desktop
@@ -376,7 +375,7 @@ def test_served_server_renders_http_for_claude_code_and_opencode_only() -> None:
 
 def test_serve_clients_limits_who_gets_the_url() -> None:
     srv = served()
-    srv['serve']['clients'] = ['opencode']
+    srv['serve']['clients'] = ['claude-desktop']
     assert render(srv, {'style': 'claude-code'}, 'claude-code')['type'] == 'stdio'
 
 

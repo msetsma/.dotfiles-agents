@@ -26,7 +26,7 @@ def _live_run(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 CLIENTS = {
-    'opencode': {'mcp': {'path': '~/.config/opencode/opencode.jsonc'}},
+    'codex': {'mcp': {'path': '~/.codex/config.toml'}},
     'claude-code': {'mcp': {'path': '~/.claude.json'}, 'skills': {'path': '~/.claude/skills'}},
     'claude-desktop': {'mcp': {'path': '/mac/Claude/claude_desktop_config.json', 'inject_path': '/opt/homebrew/bin'}},
 }
@@ -85,7 +85,7 @@ def test_explicit_client_list_keeps_catalog_order() -> None:
 def test_auto_detects_clients_by_config_dir() -> None:
     present = {Path('~/.claude.json').expanduser().parent, Path('/mac/Claude')}
     detected = select_clients(CLIENTS, {'clients': 'auto'}, exists=lambda p: p in present)
-    # ~/.claude.json's parent is $HOME, which opencode's ~/.config/opencode is not.
+    # ~/.claude.json's parent is $HOME, which Codex's ~/.codex is not.
     assert detected == ['claude-code', 'claude-desktop']
 
 

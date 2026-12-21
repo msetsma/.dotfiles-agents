@@ -26,7 +26,7 @@
 # the rules.
 #
 # Five ways in, so a single implementation serves every client:
-#   clean-python <path>          explicit file (used by the opencode plugin)
+#   clean-python <path>          explicit file
 #   ... | clean-python           Claude Code PostToolUse JSON on stdin
 #   clean-python --stop-check    Claude Code Stop JSON on stdin
 #   clean-python --waive <path>  record a user-approved "off-topic" skip
@@ -44,9 +44,7 @@
 # No Python >= 3.14 (via uv), a missing ruff or a gate crash skips the check
 # with a warning; it never blocks.
 #
-# The opencode plugin injects its own follow-up prompt when this exits 2, and
-# its python_clean_skip tool calls `--waive` once the user approves skipping an
-# off-topic file. Claude Code has no such tool, so PostToolUse records every
+# Claude Code has no tool that takes a follow-up prompt, so PostToolUse records every
 # file it checks in a per-session state file and the Stop hook re-checks them
 # (with vulture and ty) before the turn may end. A waiver is keyed by the file's current findings, so
 # it sticks across turns but expires as soon as the code changes. A file is

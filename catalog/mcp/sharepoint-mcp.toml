@@ -2,7 +2,7 @@ name        = "sharepoint-mcp"
 description = "SharePoint (macOS + Windows): OneDrive-synced libraries on disk plus SharePoint sites, lists and recent changes via Microsoft Graph (Azure CLI token). Item edits enabled via SHAREPOINT_ENABLE_WRITES (sp_list_item_update only; no create or delete)."
 kind        = "local"
 origin      = "custom"
-clients     = ["opencode", "claude-code", "claude-desktop"]
+clients     = ["claude-code", "claude-desktop"]
 tags        = ["work"]
 
 [launch]
@@ -19,7 +19,7 @@ repo    = "msetsma/sharepoint-mcp"
 path    = "${AGENT_HOME}/vendor/sharepoint-mcp"
 
 # One shared copy on 127.0.0.1 (launchd agent local.mcp.sharepoint-mcp) for
-# Claude Code and opencode; Claude Desktop keeps its own stdio copy. Writes
+# Claude Code; Claude Desktop keeps its own stdio copy. Writes
 # are on, so the server requires the MCP_SERVE_TOKEN bearer token.
 [serve]
 port = 8102

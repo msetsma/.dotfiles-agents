@@ -2,7 +2,7 @@ name        = "teams-browser"
 description = "Read-only Teams meetings, transcripts, calls, chats and channel messages, answered from a local SQLite archive that sync_archive refreshes incrementally (signing in when needed)."
 kind        = "local"
 origin      = "custom"
-clients     = ["opencode", "claude-code", "claude-desktop"]
+clients     = ["claude-code", "claude-desktop"]
 tags        = ["work"]
 
 [launch]
@@ -20,7 +20,7 @@ repo    = "msetsma/teams-mcp"
 path    = "${AGENT_HOME}/vendor/teams-mcp"
 
 # One shared copy on 127.0.0.1 (launchd agent local.mcp.teams-browser) for
-# Claude Code and opencode; Claude Desktop keeps its own stdio copy.
+# Claude Code; Claude Desktop keeps its own stdio copy.
 [serve]
 port = 8101
 args = ["--transport", "http", "--port", "8101"]

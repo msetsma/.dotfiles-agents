@@ -1,7 +1,7 @@
 name = "browser"
 description = "Headless browser automation for first-party testing."
 kind = "local"
-clients = ["opencode", "claude-code", "claude-desktop"]
+clients = ["claude-code", "claude-desktop"]
 
 [launch]
 command = "uv"

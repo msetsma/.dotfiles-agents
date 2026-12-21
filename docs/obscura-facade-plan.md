@@ -75,7 +75,7 @@ Applied here, that means the fix is **structural, not cosmetic**: allow the mode
 ## 4. Architecture
 
 ```
-MCP client (opencode / Claude Code / Claude Desktop)
+MCP client (Claude Code / Claude Desktop)
         │  stdio JSON-RPC
         ▼
 obscura-facade  (Python, FastMCP)
@@ -224,7 +224,7 @@ Tests run offline against `python -m http.server` with `--allow-private-network`
 name = "browser"
 description = "Headless browser automation for first-party testing."
 kind = "local"
-clients = ["opencode", "claude-code", "claude-desktop"]
+clients = ["claude-code", "claude-desktop"]
 
 [launch]
 command = "uv"

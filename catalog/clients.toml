@@ -33,27 +33,6 @@
 #       path        = the client's settings.json
 #       install     = command run after packages are added/changed
 
-[opencode.mcp]
-path      = "~/.config/opencode/opencode.jsonc"
-format    = "jsonc"
-container = ["mcp", "servers"]
-style     = "opencode"
-
-# opencode also loads ~/.claude/skills (its "Claude-compatible" global path), so
-# it inherits Claude Code's skills. Add [opencode.skills] only if you want
-# skills in opencode's own directory instead.
-
-# Plugins are discovered automatically from this directory (direct .ts/.js
-# files), so agent-sync only has to symlink them in.
-[opencode.plugins]
-path = "~/.config/opencode/plugins"
-
-# opencode V2 loads only AGENTS.md for global instructions (its `instructions`
-# config array is inert). agent-sync owns a marked block inside it and leaves
-# anything written outside the markers alone.
-[opencode.instructions]
-path = "~/.config/opencode/AGENTS.md"
-
 [claude-code.mcp]
 path      = "~/.claude.json"
 format    = "json"

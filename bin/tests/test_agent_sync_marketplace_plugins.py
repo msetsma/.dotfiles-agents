@@ -68,9 +68,9 @@ def test_merge_enables_and_registers_keeping_other_keys(calls: list, tmp_path: P
 
 def test_other_clients_and_ts_plugins_ignored(calls: list, tmp_path: Path) -> None:
     target = tmp_path / 'settings.json'
-    ts = {'name': 'python-clean', 'clients': ['opencode'], 'source': Path('x.ts')}
-    other = plugin('x', 'm', 'u/x', clients=('opencode',))
-    assert not sync_plugins('claude-code', cli(target), {'python-clean': ts, 'x': other}, [])
+    ts = {'name': 'linked', 'clients': ['codex'], 'source': Path('x.ts')}
+    other = plugin('x', 'm', 'u/x', clients=('codex',))
+    assert not sync_plugins('claude-code', cli(target), {'linked': ts, 'x': other}, [])
     assert calls == []
 
 

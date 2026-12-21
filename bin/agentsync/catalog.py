@@ -154,7 +154,8 @@ def _plugin_order(path: Path, raw: dict) -> int | None:
 def load_plugins(ctx: dict, local: dict) -> dict:
     """Each ``catalog/plugins/<name>.toml`` is either a marketplace plugin (a
     ``[marketplace]`` block plus a ``plugin = "<name>@<marketplace>"`` id, for
-    Claude Code) or points at ``catalog/plugins/<name>.ts`` (opencode)."""
+    Claude Code) or points at ``catalog/plugins/<name>.ts`` (for a client whose
+    plugins block is a folder of linked files; no client has one today)."""
     plugins: dict[str, dict] = {}
     for path in sorted((common.CATALOG / 'plugins').glob('*.toml')):
         raw = load_raw(path, 'plugins', local)

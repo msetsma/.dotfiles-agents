@@ -2,7 +2,7 @@ name        = "databricks"
 description = "Databricks workspace/SQL/Genie tools, run from Databricks ai-dev-kit's git source via the local databricks-mcp/ uv project."
 kind        = "local"
 origin      = "external"
-clients     = ["opencode", "claude-code", "claude-desktop", "codex"]
+clients     = ["claude-code", "claude-desktop", "codex"]
 tags        = ["work"]
 
 [launch]

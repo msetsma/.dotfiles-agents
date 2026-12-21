@@ -2,7 +2,7 @@ name        = "azure"
 description = "Azure Resource Manager operations (pricing, quotas, resource health, diagnostics)."
 kind        = "local"
 origin      = "external"
-clients     = ["opencode", "claude-code", "claude-desktop"]
+clients     = ["claude-code", "claude-desktop"]
 tags        = ["work"]
 
 [launch]

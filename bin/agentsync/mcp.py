@@ -10,17 +10,7 @@ from collections.abc import MutableMapping
 from pathlib import Path
 from types import ModuleType
 
-from .common import (
-    CONFIG,
-    deep_get,
-    die,
-    opcodeify,
-    read_json_config,
-    refuse_commented,
-    report,
-    semantic_diff,
-    write_json,
-)
+from .common import CONFIG, deep_get, die, read_json_config, refuse_commented, report, semantic_diff, write_json
 
 
 __all__ = ['HTTP_STYLES', 'MCP_SYNCERS', 'RENDERERS', 'mcp_client_kind', 'render', 'sync_codex_mcp', 'sync_json_mcp']
@@ -29,19 +19,6 @@ __all__ = ['HTTP_STYLES', 'MCP_SYNCERS', 'RENDERERS', 'mcp_client_kind', 'render
 # --------------------------------------------------------------------------- #
 # per-client mcp renderers
 # --------------------------------------------------------------------------- #
-def r_opencode(srv: dict, cli: dict) -> dict:
-    if srv['kind'] == 'local':
-        out = {'type': 'local', 'command': [srv['command'], *srv['args']]}
-        if srv['env']:
-            out['environment'] = {k: opcodeify(v) for k, v in srv['env'].items()}
-        return out
-    out = {'type': 'remote', 'url': srv['url']}
-    headers = {k: opcodeify(v) for k, v in srv['headers'].items()}
-    if headers:
-        out['headers'] = headers
-    return out
-
-
 def r_claude_code(srv: dict, cli: dict) -> dict:
     if srv['kind'] == 'local':
         return {'type': 'stdio', 'command': srv['command'], 'args': srv['args'], 'env': dict(srv['env'])}
@@ -72,13 +49,13 @@ def r_codex(srv: dict, cli: dict) -> dict:
     return {'url': srv['url']}
 
 
-RENDERERS = {'opencode': r_opencode, 'claude-code': r_claude_code, 'claude-desktop': r_claude_desktop, 'codex': r_codex}
+RENDERERS = {'claude-code': r_claude_code, 'claude-desktop': r_claude_desktop, 'codex': r_codex}
 
 
 # Styles that get a served server's URL. Claude Desktop skips URL entries in
 # claude_desktop_config.json ("only takes servers that Claude starts with a
 # command"), and the Codex merge drops remote servers, so both keep stdio.
-HTTP_STYLES = frozenset({'claude-code', 'opencode'})
+HTTP_STYLES = frozenset({'claude-code'})
 
 
 def render(srv: dict, cli: dict, client: str) -> dict:
