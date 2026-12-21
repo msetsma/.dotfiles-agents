@@ -1,0 +1,20 @@
+# Tasks for the two kinds that skill-sync (bin/skill_sync.py) places: catalog
+# skills and skill packs. mise only runs the tasks. Its own [skills] support is
+# not used here: on Windows it cannot hold the live pack (store paths pass the
+# 260 character limit), it links where Antigravity needs copies, and it neither
+# adopts nor repairs a link it did not record. See README "skill-sync".
+#
+# A kind is acted on only after catalog/local.toml hands it over with
+# [kinds] skills = false / skillpacks = false. Until then apply skips it.
+
+[tasks."skills:check"]
+description = "skill-sync dry run: what would change in each client's skills folder"
+run = "uv run --quiet --python 3.14 bin/skill_sync.py --dry-run"
+
+[tasks."skills:apply"]
+description = "skill-sync: link catalog skills and copy skill packs into each client"
+run = "uv run --quiet --python 3.14 bin/skill_sync.py"
+
+[tasks."skills:update"]
+description = "skill-sync: fetch each skill pack's branch again, then apply"
+run = "uv run --quiet --python 3.14 bin/skill_sync.py --update"

@@ -508,6 +508,44 @@ Other report messages:
 - `on <branch>, not <default>`: the clone isn't on its default branch.
 - `manual (not tracked)`
 
+## skill-sync (built, not live)
+
+`bin/skill_sync.py` is the replacement for the `skills` and `skillpacks` kinds of
+`agent-sync`, built beside the engine for step 9 of the dotfiles migration. It
+reads the same catalog and the same `catalog/local.toml`, links each catalog
+skill into its clients, and copies each skill pack into its clients from one
+shallow git clone kept in `~/.local/state/dotfiles-agents/packs/`. No Node and
+no `skills` CLI. What it wrote is listed in
+`~/.local/state/dotfiles-agents/skills-owned.json`, so it removes a skill that
+left the catalog, the profile or the pack's branch, and nothing else.
+
+```sh
+mise run skills:check    # dry run
+mise run skills:apply    # link and copy
+mise run skills:update   # fetch each pack's branch again, then apply
+```
+
+mise only runs these tasks. Its own `[skills]` support is not used: on Windows
+it cannot store the live pack (path length), it links where Antigravity needs
+copies, and it does not adopt or repair links it did not record.
+
+It acts on a kind only after `catalog/local.toml` hands that kind over; until
+then `skills:apply` skips it and `skills:check` previews it:
+
+```toml
+[kinds]
+skills     = false
+skillpacks = false
+```
+
+To cut over on one machine: `make agent-update` (so the installed pack matches
+its branch), `mise trust`, `mise run skills:check` (expect "no changes" for every
+folder), add the two `[kinds]` lines, `mise run skills:apply`, then
+`make agent-check` (both kinds read "off"). The first apply adopts the engine's
+links and copies as they are. The way back: remove the two lines and run
+`make sync`; the engine keeps the links and installs the pack again over the
+copies. `bin/tests/test_skill_sync_*.py` hold the fixtures that compare the two.
+
 ## Adding or changing a resource
 
 1. **Server:** add or edit `catalog/mcp/<name>.toml`. Set `clients = [...]`, and
