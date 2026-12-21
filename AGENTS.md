@@ -148,7 +148,7 @@ on a mod, clone it and run `claude --plugin-dir <clone>`. Details in
 Configured clients: **opencode**, **Claude Code**, **Claude Desktop**, **Codex**
 (MCP), plus **pi** (packages only).
 
-Always use an **absolute path to `uv`** (`/opt/homebrew/bin/uv`) in GUI apps;
+Always use an **absolute path to `uv`** (the mise shim) in GUI apps;
 they don't inherit your shell `PATH`. Replace the command/args with the new
 server's entry point.
 
@@ -156,13 +156,13 @@ Launch commands:
 
 ```sh
 # sharepoint-mcp
-/opt/homebrew/bin/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp server.py
+/Users/msetsma/.local/share/mise/shims/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp server.py
 
 # teams-browser
-/opt/homebrew/bin/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/teams-mcp --extra mcp teams-browser-mcp
+/Users/msetsma/.local/share/mise/shims/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/teams-mcp --extra mcp teams-browser-mcp
 
 # notes
-/opt/homebrew/bin/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/notes-mcp notes-mcp
+/Users/msetsma/.local/share/mise/shims/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/notes-mcp notes-mcp
 
 # entra-mcp (uv-tool binary; see below)
 /Users/msetsma/.local/bin/entra-mcp
@@ -183,14 +183,14 @@ put server names directly under `mcp`). Use `disabled: true`, not `enabled`.
 
 ```sh
 opencode mcp add sharepoint-mcp --global -- \
-  /opt/homebrew/bin/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp server.py
+  /Users/msetsma/.local/share/mise/shims/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp server.py
 opencode mcp list
 ```
 
 ```jsonc
 "sharepoint-mcp": {
   "type": "local",
-  "command": ["/opt/homebrew/bin/uv", "run", "--directory", "/Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp", "server.py"]
+  "command": ["/Users/msetsma/.local/share/mise/shims/uv", "run", "--directory", "/Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp", "server.py"]
 }
 ```
 
@@ -200,7 +200,7 @@ User-scope servers land in `~/.claude.json`.
 
 ```sh
 claude mcp add --scope user sharepoint-mcp -- \
-  /opt/homebrew/bin/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp server.py
+  /Users/msetsma/.local/share/mise/shims/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp server.py
 claude mcp list
 ```
 
@@ -212,9 +212,9 @@ Include `env.PATH`: the app launches without your shell environment.
 ```json
 "mcpServers": {
   "sharepoint-mcp": {
-    "command": "/opt/homebrew/bin/uv",
+    "command": "/Users/msetsma/.local/share/mise/shims/uv",
     "args": ["run", "--directory", "/Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp", "server.py"],
-    "env": { "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
+    "env": { "PATH": "/Users/msetsma/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
   }
 }
 ```
@@ -225,7 +225,7 @@ Config: `~/.codex/config.toml`.
 
 ```toml
 [mcp_servers.sharepoint-mcp]
-command = "/opt/homebrew/bin/uv"
+command = "/Users/msetsma/.local/share/mise/shims/uv"
 args = ["run", "--directory", "/Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp", "server.py"]
 ```
 

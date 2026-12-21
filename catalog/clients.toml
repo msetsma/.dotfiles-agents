@@ -95,7 +95,7 @@ path        = "~/Library/Application Support/Claude/claude_desktop_config.json"
 format      = "json"
 container   = ["mcpServers"]
 style       = "claude-desktop"
-inject_path = "/Users/msetsma/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+inject_path = "/Users/msetsma/.local/share/mise/shims:/Users/msetsma/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 [codex.mcp]
 path      = "~/.codex/config.toml"

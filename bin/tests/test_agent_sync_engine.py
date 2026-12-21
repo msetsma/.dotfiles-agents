@@ -458,3 +458,27 @@ def test_sync_serve_dry_run_touches_nothing(
     assert serve_mod.sync_serve({'notes': served()}, tmp_path, tmp_path / 'logs')
     assert list(tmp_path.iterdir()) == []
     assert all(c[0] == 'print' for c in launchctl)
+
+
+# --------------------------------------------------------------------------- #
+# refuse_commented
+# --------------------------------------------------------------------------- #
+def test_refuse_commented_masks_secrets_in_the_log(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    pending = {
+        'served': {
+            'url': 'http://localhost:1/mcp',
+            'headers': {'Authorization': 'Bearer live-token-value'},
+            'env': {'API_TOKEN': 'live-env-value', 'GITHUB_TOKEN': '${GITHUB_TOKEN}', 'MODE': 'fast'},
+            'args': ['--header', 'Authorization: Bearer live-arg-value'],
+        }
+    }
+    with caplog.at_level('WARNING'):
+        assert common.refuse_commented(tmp_path / 'c.jsonc', True, pending)
+    text = caplog.text
+    assert 'live-token-value' not in text
+    assert 'live-env-value' not in text
+    assert 'live-arg-value' not in text
+    assert '${GITHUB_TOKEN}' in text
+    assert 'http://localhost:1/mcp' in text
+    assert 'fast' in text
+    assert pending['served']['headers']['Authorization'] == 'Bearer live-token-value'  # input untouched

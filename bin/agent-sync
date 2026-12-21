@@ -4,8 +4,7 @@
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-UV="${UV:-/opt/homebrew/bin/uv}"
-[ -x "$UV" ] || UV="$(command -v uv)"
+UV="${UV:-$(command -v uv)}"
 
 # uv environments on Windows ship python.exe only; python3 there is the Store stub.
 PY=python3

@@ -230,8 +230,26 @@ def refuse_commented(target: Path, commented: bool, pending: dict | None = None)
         return True
     warn(f'{target} has comments that a rewrite would destroy; not writing it. Apply the changes above by hand.')
     for name, value in (pending or {}).items():
-        log.warning('  %s: %s', json.dumps(name), json.dumps(value, ensure_ascii=False))
+        log.warning('  %s: %s', json.dumps(name), json.dumps(_redacted(value), ensure_ascii=False))
     return True
+
+
+SECRET_KEY = re.compile(r'token|secret|password|authorization|api[-_]?key|credential', re.IGNORECASE)
+BEARER = re.compile(r'(?i)\b(bearer|basic)\s+\S+')
+
+
+def _redacted(value: object, key: str = '') -> object:
+    """A copy of a pending entry that is safe to log: secret values are masked,
+    ``${VAR}`` references are kept because they name a secret without holding one."""
+    if isinstance(value, Mapping):
+        return {k: _redacted(v, str(k)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_redacted(item, key) for item in value]
+    if not isinstance(value, str) or ENV_REF.fullmatch(value):
+        return value
+    if SECRET_KEY.search(key):
+        return '<redacted>'
+    return BEARER.sub(r'\1 <redacted>', value)
 
 
 def deep_get(doc: dict, keys: list[str]) -> dict:
