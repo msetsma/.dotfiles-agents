@@ -20,7 +20,11 @@ run = "uv run --quiet --with tomlkit --python 3.14 bin/agent_update.py"
 
 [tasks.update]
 description = "Apply package updates, refresh skill packs, then sync"
-depends = ["update:packages", "skills:update", "config:apply"]
+run = [
+  "mise run update:packages",
+  "mise run skills:update",
+  "mise run config:apply",
+]
 
 [tasks."update:packages"]
 description = "Apply npm, uv and git package updates"

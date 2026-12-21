@@ -457,10 +457,11 @@ Catalog entries carry `tags`:
 
 What happens to an item a profile leaves out:
 
-- An MCP server, hook, Claude Code plugin or pi package stays in the agent's
-  config. Only `retired.toml` removes those.
-- Skill symlinks are removed, and the instruction block is rewritten without
-  it.
+- Once a kind is managed by `bin/skill_sync.py` or `bin/config_sync.py`, its
+  ownership record tracks every item it wrote, so an item removed from the
+  catalog or excluded by the profile is removed cleanly on the next sync.
+  Hand-made entries are never touched. `catalog/retired.toml` still scrubs
+  legacy items that were written before the ownership record existed.
 
 A `[kinds]` table in `catalog/local.toml` turns a whole kind off on that
 machine (`skills = false`, `serve = false`, `update = false`, ...). Sync and
