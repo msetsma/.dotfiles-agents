@@ -16,7 +16,7 @@ from .report import Diff, log_diff, warn_commented
 from .source import Block, Source
 
 
-__all__ = ['KIND', 'sync_mcp']
+__all__ = ['KIND', 'ServeSpec', 'Server', 'load_servers', 'sync_mcp']
 
 KIND = 'mcp'
 SERVE_PORTS = range(8101, 8200)
@@ -36,6 +36,8 @@ class ServeSpec:
     url: str
     clients: frozenset[str]
     headers: Mapping[str, str]
+    args: tuple[str, ...] = ()
+    env: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -54,7 +56,7 @@ class Server:
     serve: ServeSpec | None = None
 
 
-def _load_serve(raw: Mapping[str, Any], source: Source) -> ServeSpec:
+def _load_serve(raw: Mapping[str, Any], env: Mapping[str, str], source: Source) -> ServeSpec:
     name = raw['name']
     serve = raw['serve']
     if serve.get('mode', 'native') != 'native':
@@ -69,11 +71,20 @@ def _load_serve(raw: Mapping[str, Any], source: Source) -> ServeSpec:
     token = source.context.vars.get('MCP_SERVE_TOKEN')
     if not isinstance(token, str) or not token:
         raise CatalogError(f'{name}: [serve] needs MCP_SERVE_TOKEN under [vars] in catalog/local.toml')
+    serve_args = tuple(source.context.expand(a) for a in serve.get('args', []))
+    serve_env = {
+        'HOME': str(source.context.vars['HOME']),
+        'PATH': str(source.context.vars.get('SERVE_PATH', '')),
+        **env,
+        'MCP_BEARER_TOKEN': token,
+    }
     return ServeSpec(
         port=port,
         url=f'http://127.0.0.1:{port}{serve.get("path", "/mcp")}',
         clients=frozenset(serve.get('clients', raw.get('clients', []))),
         headers={'Authorization': f'Bearer {token}'},
+        args=serve_args,
+        env=serve_env,
     )
 
 
@@ -86,7 +97,7 @@ def _build_local(raw: Mapping[str, Any], source: Source) -> Server:
         token = f'{pkg["name"]}@{pkg.get("ref") or "latest"}'
         args = [a.replace('{{package}}', token) for a in args]
     env = {k: source.context.expand(v) for k, v in raw.get('env', {}).items()}
-    serve = _load_serve(raw, source) if 'serve' in raw and source.platform == 'darwin' else None
+    serve = _load_serve(raw, env, source) if 'serve' in raw and source.platform == 'darwin' else None
     return Server(
         name=raw['name'],
         kind='local',
@@ -116,7 +127,8 @@ def _build_server(raw: Mapping[str, Any], source: Source) -> Server:
     raise CatalogError(f'{raw["name"]}: unknown mcp kind {kind!r}')
 
 
-def _load(source: Source) -> tuple[Server, ...]:
+def load_servers(source: Source) -> tuple[Server, ...]:
+    """Load all profile-selected MCP servers and validate ``[serve]`` ports."""
     raws = [item for item in source.items(KIND) if source.wants(item)]
     for line in source.unsupported(KIND, KIND, raws):
         log.warning('config-sync: warning: %s', line)
@@ -302,7 +314,7 @@ def _sync_codex(
 
 def sync_mcp(source: Source, record: Record, record_path: Path, *, dry_run: bool) -> tuple[bool, Record]:
     """Sync MCP servers for every selected client that declares an ``mcp`` block."""
-    servers = _load(source)
+    servers = load_servers(source)
     retired = frozenset(source.retired(KIND))
     dirty = False
     for block in source.blocks((KIND,)):

@@ -40,12 +40,17 @@ from agentkit.instructions import sync_instructions
 from agentkit.marketplace import sync_marketplace
 from agentkit.mcp import sync_mcp
 from agentkit.ownership import Record, load_record
+from agentkit.serve import sync_serve
 from agentkit.source import Source, load_source
 
 
 __all__ = ['HANDLERS', 'KINDS', 'Places', 'main', 'run']
 
 type Handler = Callable[[Source, Record, Path, bool], tuple[bool, Record]]
+
+
+def _run_serve(source: Source, record: Record, record_path: Path, dry_run: bool) -> tuple[bool, Record]:
+    return sync_serve(source, record, record_path, dry_run=dry_run)
 
 
 def _run_instructions(source: Source, record: Record, record_path: Path, dry_run: bool) -> tuple[bool, Record]:
@@ -65,6 +70,7 @@ def _run_marketplace(source: Source, record: Record, record_path: Path, dry_run:
 
 
 HANDLERS: dict[str, Handler] = {
+    'serve': _run_serve,
     'instructions': _run_instructions,
     'mcp': _run_mcp,
     'hooks': _run_hooks,
@@ -114,7 +120,7 @@ def run(places: Places, *, dry_run: bool, kinds: Sequence[str] | None = None, wi
     record = load_record(places.record)
     if record.pending:
         log.info('config-sync: the last run was interrupted; finishing it')
-    held = source.engine_owns(selected)
+    held = source.engine_owns(k for k in selected if k != 'serve' or source.platform == 'darwin')
     for kind in sorted(held):
         note = 'preview only' if dry_run else 'skipped'
         log.info('%s: agent-sync still manages this kind (%s); hand it over with [kinds] %s = false', kind, note, kind)

@@ -1,17 +1,34 @@
-# Tasks for the small Python tools that replace the agent-sync engine:
-#   - bin/skill_sync.py   (skills, skillpacks)
-#   - bin/config_sync.py  (instructions, mcp, hooks, marketplace)
+# Tasks for the small Python tools that manage ~/.dotfiles-agents:
+#   - bin/skill_sync.py    (skills, skillpacks)
+#   - bin/config_sync.py   (serve, instructions, mcp, hooks, marketplace)
+#   - bin/agent_update.py  (npm, uv, git vendor repos, databricks)
 #
 # A kind is acted on only after catalog/local.toml hands it over with
 # [kinds] <kind> = false. Until then apply skips it and check previews it.
 
 [tasks.check]
-description = "Dry run of all replacement tools (skills, skillpacks, instructions, mcp, hooks, marketplace)"
+description = "Dry run of all replacement tools (skills, skillpacks, serve, instructions, mcp, hooks, marketplace)"
 depends = ["skills:check", "config:check"]
 
 [tasks.sync]
 description = "Apply all handed-over replacement tools"
 depends = ["skills:apply", "config:apply"]
+
+[tasks.outdated]
+description = "Report newer npm, uv and git package versions"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/agent_update.py"
+
+[tasks.update]
+description = "Apply package updates, refresh skill packs, then sync"
+depends = ["update:packages", "skills:update", "config:apply"]
+
+[tasks."update:packages"]
+description = "Apply npm, uv and git package updates"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/agent_update.py --apply"
+
+[tasks.githooks]
+description = "Point global git core.hooksPath at githooks/ (Python gate on every commit)"
+run = 'git config --global core.hooksPath "$MISE_CONFIG_ROOT/githooks"'
 
 [tasks."skills:check"]
 description = "skill-sync dry run: what would change in each client's skills folder"
@@ -26,12 +43,31 @@ description = "skill-sync: fetch each skill pack's branch again, then apply"
 run = "uv run --quiet --python 3.14 bin/skill_sync.py --update"
 
 [tasks."config:check"]
-description = "config-sync dry run: instructions, mcp, hooks and marketplace plugins"
+description = "config-sync dry run: serve, instructions, mcp, hooks and marketplace plugins"
 run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --dry-run"
 
 [tasks."config:apply"]
-description = "config-sync: apply instructions, mcp, hooks and marketplace plugins"
+description = "config-sync: apply serve, instructions, mcp, hooks and marketplace plugins"
 run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py"
+
+[tasks."serve:check"]
+description = "config-sync dry run for macOS LaunchAgents only"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --dry-run --kind serve"
+
+[tasks."serve:apply"]
+description = "config-sync apply for macOS LaunchAgents only"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --kind serve"
+
+[tasks."serve:restart"]
+description = "Restart every served MCP LaunchAgent on macOS"
+run = '''
+for p in "$HOME"/Library/LaunchAgents/local.mcp.*.plist; do
+  [ -e "$p" ] || continue
+  l=$(basename "$p" .plist)
+  echo "restart $l"
+  launchctl kickstart -k "gui/$(id -u)/$l"
+done
+'''
 
 [tasks."instructions:check"]
 description = "config-sync dry run for instruction blocks only"
