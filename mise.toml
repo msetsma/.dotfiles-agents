@@ -1,11 +1,17 @@
-# Tasks for the two kinds that skill-sync (bin/skill_sync.py) places: catalog
-# skills and skill packs. mise only runs the tasks. Its own [skills] support is
-# not used here: on Windows it cannot hold the live pack (store paths pass the
-# 260 character limit), it links where Antigravity needs copies, and it neither
-# adopts nor repairs a link it did not record. See README "skill-sync".
+# Tasks for the small Python tools that replace the agent-sync engine:
+#   - bin/skill_sync.py   (skills, skillpacks)
+#   - bin/config_sync.py  (instructions, mcp, hooks, marketplace)
 #
 # A kind is acted on only after catalog/local.toml hands it over with
-# [kinds] skills = false / skillpacks = false. Until then apply skips it.
+# [kinds] <kind> = false. Until then apply skips it and check previews it.
+
+[tasks.check]
+description = "Dry run of all replacement tools (skills, skillpacks, instructions, mcp, hooks, marketplace)"
+depends = ["skills:check", "config:check"]
+
+[tasks.sync]
+description = "Apply all handed-over replacement tools"
+depends = ["skills:apply", "config:apply"]
 
 [tasks."skills:check"]
 description = "skill-sync dry run: what would change in each client's skills folder"
@@ -18,3 +24,43 @@ run = "uv run --quiet --python 3.14 bin/skill_sync.py"
 [tasks."skills:update"]
 description = "skill-sync: fetch each skill pack's branch again, then apply"
 run = "uv run --quiet --python 3.14 bin/skill_sync.py --update"
+
+[tasks."config:check"]
+description = "config-sync dry run: instructions, mcp, hooks and marketplace plugins"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --dry-run"
+
+[tasks."config:apply"]
+description = "config-sync: apply instructions, mcp, hooks and marketplace plugins"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py"
+
+[tasks."instructions:check"]
+description = "config-sync dry run for instruction blocks only"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --dry-run --kind instructions"
+
+[tasks."instructions:apply"]
+description = "config-sync apply for instruction blocks only"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --kind instructions"
+
+[tasks."mcp:check"]
+description = "config-sync dry run for MCP servers only"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --dry-run --kind mcp"
+
+[tasks."mcp:apply"]
+description = "config-sync apply for MCP servers only"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --kind mcp"
+
+[tasks."hooks:check"]
+description = "config-sync dry run for event hooks only"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --dry-run --kind hooks"
+
+[tasks."hooks:apply"]
+description = "config-sync apply for event hooks only"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --kind hooks"
+
+[tasks."plugins:check"]
+description = "config-sync dry run for Claude Code marketplace plugins only"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --dry-run --kind marketplace"
+
+[tasks."plugins:apply"]
+description = "config-sync apply for Claude Code marketplace plugins only"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --kind marketplace"
