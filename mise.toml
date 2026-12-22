@@ -2,21 +2,20 @@
 #   - bin/skill_sync.py    (skills, skillpacks)
 #   - bin/config_sync.py   (serve, instructions, mcp, hooks, marketplace)
 #   - bin/agent_update.py  (npm, uv, git vendor repos, databricks)
-#
-# A kind is acted on only after catalog/local.toml hands it over with
-# [kinds] <kind> = false. Until then apply skips it and check previews it.
-
 [tasks.check]
-description = "Dry run of all replacement tools (skills, skillpacks, serve, instructions, mcp, hooks, marketplace)"
+description = "Dry run of all sync targets (skills, skillpacks, serve, instructions, mcp, hooks, marketplace)"
 depends = ["skills:check", "config:check"]
 
 [tasks.sync]
-description = "Apply all handed-over replacement tools"
+description = "Apply skills and client configuration"
 depends = ["skills:apply", "config:apply"]
 
 [tasks.outdated]
 description = "Report newer npm, uv and git package versions"
-run = "uv run --quiet --with tomlkit --python 3.14 bin/agent_update.py"
+run = [
+  "uv run --quiet --with tomlkit --python 3.14 bin/agent_update.py",
+  "uv run --quiet --python 3.14 bin/skill_sync.py --dry-run --update",
+]
 
 [tasks.update]
 description = "Apply package updates, refresh skill packs, then sync"
@@ -28,7 +27,7 @@ run = [
 
 [tasks."update:packages"]
 description = "Apply npm, uv and git package updates"
-run = "uv run --quiet --with tomlkit --python 3.14 bin/agent_update.py --apply"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/agent_update.py --apply --no-sync"
 
 [tasks.githooks]
 description = "Point global git core.hooksPath at githooks/ (Python gate on every commit)"

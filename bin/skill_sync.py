@@ -1,22 +1,11 @@
 #!/usr/bin/env python3
 """skill-sync - place catalog skills and skill packs into each client's skills folder.
 
-The replacement for the ``skills`` and ``skillpacks`` kinds of ``agent-sync``.
 A catalog skill is linked into each client that lists it. A pack is cloned once
 into a cache and its skills are copied into each client (Antigravity skips a
 linked skill). What it wrote is kept in an ownership record, so a skill that
 leaves the catalog, the profile or the pack's branch is removed, and nothing
 else in a skills folder is touched.
-
-It acts on a kind only once ``catalog/local.toml`` hands that kind over::
-
-    [kinds]
-    skills = false
-    skillpacks = false
-
-Until then a real run skips the kind and a dry run shows what it would do. A dry
-run never touches a client folder or the record; it may clone a pack into the
-cache, since it cannot show a pack it has not read.
 
 Usage
 -----
@@ -32,6 +21,7 @@ import argparse
 import logging
 import os
 import sys
+import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -83,6 +73,8 @@ def _pack_sources(catalog: Catalog, blocks: Sequence[Block], places: Places, *, 
             found[pack.name] = packs.fetch_pack(pack, cache, places.locate) if update else packs.pack_skills(cache)
             found[pack.name] = found[pack.name] or packs.fetch_pack(pack, cache, places.locate)
         except PackError as exc:
+            if update:
+                raise
             log.warning('skill-sync: warning: %s; its skills are left as they are', exc)
     return found
 
@@ -130,13 +122,14 @@ def run(places: Places, *, dry_run: bool, update: bool = False, within: Path | N
     record = load_record(places.record)
     if record.pending:
         log.info('skill-sync: the last run was interrupted; finishing it')
-    held = catalog.engine_owns & {block.kind for block in catalog.blocks}
-    for kind in sorted(held):
-        note = 'preview only' if dry_run else 'skipped'
-        log.info('%s: agent-sync still manages this kind (%s); hand it over with [kinds] %s = false', kind, note, kind)
-    kinds = frozenset(KINDS) if dry_run else frozenset(KINDS) - held
-    live = build_jobs(catalog, kinds, places, record, update=update and not dry_run)
-    plans = [reconcile.plan(job, record, catalog.skills_root) for job in live]
+    if dry_run and update:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            scratch = Places(places.catalog, Path(tmp), places.legacy_lock, places.locate)
+            live = build_jobs(catalog, frozenset(KINDS), scratch, record, update=True)
+            plans = [reconcile.plan(job, record, catalog.skills_root) for job in live]
+    else:
+        live = build_jobs(catalog, frozenset(KINDS), places, record, update=update)
+        plans = [reconcile.plan(job, record, catalog.skills_root) for job in live]
     reconcile.report(plans, dry_run=dry_run)
     if not dry_run:
         _apply_all(plans, record, places)

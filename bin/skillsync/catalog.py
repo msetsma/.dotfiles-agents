@@ -48,7 +48,6 @@ class Catalog:
     blocks: tuple[Block, ...]
     skills: tuple[Skill, ...]
     packs: tuple[Pack, ...]
-    engine_owns: frozenset[str]
 
     def skills_for(self, client: str) -> tuple[Skill, ...]:
         return tuple(s for s in self.skills if client in s.clients)
@@ -83,5 +82,4 @@ def load_catalog(catalog: Path) -> Catalog:
         blocks=source.blocks(KINDS),
         skills=_skills(source, frozenset(source.retired('skills'))),
         packs=_packs(source),
-        engine_owns=source.engine_owns(KINDS),
     )

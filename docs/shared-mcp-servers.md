@@ -30,12 +30,12 @@ path = "/mcp"          # default "/mcp"
 ```
 
 Port range: 8101 to 8199. 8181 is taken by `qmd mcp --http` (`local.qmd.notes`), so skip it.
-`bin/agentsync/catalog.py` validates `[serve]` and fails `make agent-check` on a duplicate or
+`bin/agentkit/mcp.py` validates `[serve]` and fails `mise run check` on a duplicate or
 taken port.
 
 ### 2. Sync: generate a LaunchAgent per served server
 
-Add `bin/agentsync/serve.py`, wired into `agent_sync.py` the same way as the other kinds. For
+`bin/agentkit/serve.py` manages the jobs. For
 each server with `[serve]` that passes the machine profile:
 
 - Write `~/Library/LaunchAgents/local.mcp.<name>.plist`. Copy the shape of the existing
@@ -48,12 +48,12 @@ each server with `[serve]` that passes the machine profile:
 - Load it with `launchctl bootstrap gui/$UID <plist>` when new. When it changed,
   `bootout` first, then `bootstrap`. When unchanged, do nothing.
 - When `[serve]` is removed or the server is retired, `bootout` and delete the plist.
-- `make agent-check` prints planned plist changes and does not touch launchd.
+- `mise run check` prints planned plist changes and does not touch launchd.
 - macOS only. On other platforms, skip `[serve]` and keep rendering stdio.
 
 ### 3. Render: point clients at the URL
 
-In `bin/agentsync/mcp.py`, a served server renders the same way a `kind = "remote"` server
+In `bin/agentkit/mcp.py`, a served server renders the same way a `kind = "remote"` server
 already does, with url `http://127.0.0.1:<port><path>`:
 
 - `r_claude_code`: `{'type': 'http', 'url': ...}`
@@ -106,7 +106,7 @@ Do one server at a time, starting with teams-browser, then sharepoint-mcp, then 
 
 1. Add the server repo's HTTP transport and test it by hand:
    `curl -s -X POST http://127.0.0.1:<port>/mcp -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}'`
-2. Add `[serve]`, run `make agent-check`, then `make sync`.
+2. Add `[serve]`, run `mise run check`, then `mise run sync`.
 3. Verify: `launchctl print gui/$UID/local.mcp.<name>` shows it running, `claude mcp list`
    shows it connected, a new session can call one tool, and `pgrep -fc <name>` returns 1
    (or a small fixed number) no matter how many sessions are open.
@@ -114,7 +114,7 @@ Do one server at a time, starting with teams-browser, then sharepoint-mcp, then 
 
 ### 7. Repo hygiene
 
-- Tests in `bin/tests/test_agent_sync_engine.py` for: served server renders as http per
+- Tests in `bin/tests/test_config_sync_mcp.py` for: served server renders as http per
   client, plist content (args, env, PATH, port), duplicate port rejected, unserve removes the
   plist.
 - Update the AGENTS.md "stdio transport" convention: stdio by default, `[serve]` for servers

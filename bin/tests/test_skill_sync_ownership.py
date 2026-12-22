@@ -5,6 +5,7 @@ Run with: uv run --with pytest --with tomlkit pytest bin/tests/test_skill_sync_o
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sys
@@ -14,7 +15,7 @@ import pytest
 import skill_sync
 from agentkit.ownership import Record, load_record, save_record
 from skillsync import tree
-from skillsync.errors import RecordError, SkillSyncError
+from skillsync.errors import PackError, RecordError, SkillSyncError
 
 from skill_fixtures import CLIENTS, World, add_skill, snapshot
 
@@ -28,8 +29,17 @@ def _identities(world: World) -> dict[str, tuple[int, int]]:
 def _handed_over(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     """Folders the old engine filled, with both kinds handed to skill-sync."""
     world = World.build(tmp_path)
-    world.run_old(monkeypatch)
-    world.set_local(engine=False)
+    for name in ('a', 'b', 'c'):
+        folder = world.folder('claude-code')
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / name).symlink_to(world.catalog / 'skills' / name, target_is_directory=True)
+    skills = {}
+    for skill in (world.origin / 'skills').iterdir():
+        skills[skill.name] = {'source': 'me/pack', 'ref': 'dist'}
+        for client in CLIENTS:
+            shutil.copytree(skill, world.folder(client) / skill.name)
+    world.lock.parent.mkdir(parents=True, exist_ok=True)
+    world.lock.write_text(json.dumps({'skills': skills}), encoding='utf-8')
     return world
 
 
@@ -76,64 +86,18 @@ def test_handover_takes_stale_copies_from_the_old_lock_but_not_hand_made_folders
     assert b'upstream' in (world.folder('antigravity') / 'pk-mine' / 'SKILL.md').read_bytes()
 
 
-def test_the_two_do_not_fight_once_the_kinds_are_handed_over(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    world = _handed_over(tmp_path, monkeypatch)
-    world.run_new(update=False)
-    world.drop_catalog_skill('b')
-    shutil.rmtree(world.origin / 'skills' / 'pk-old')
-    world.publish()
-    before = snapshot(world.home)
-    world.run_old(monkeypatch)  # reads [kinds] and must leave both kinds alone, update included
-    assert snapshot(world.home) == before
-    world.run_new(update=True)
-    after = snapshot(world.home)
-    assert '.claude/skills/b' not in after
-    assert '.agents/skills/pk-old' not in after
-    for _ in range(2):
-        world.run_old(monkeypatch)
-        assert not world.run_new(update=True)
-    assert snapshot(world.home) == after
-
-
-def test_skill_sync_writes_nothing_while_the_old_engine_holds_a_kind(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_remote_preview_keeps_cache_and_clients_unchanged(tmp_path: Path) -> None:
     world = World.build(tmp_path)
-    world.run_old(monkeypatch)
-    world.drop_catalog_skill('b')
-    before = snapshot(world.root / 'world')
-    caplog.set_level('INFO')
-    assert not world.run_new(update=True)
-    assert snapshot(world.root / 'world') == before
-    assert 'skills: agent-sync still manages this kind (skipped)' in caplog.text
-    assert world.run_new(dry_run=True), 'a dry run previews the kind'
-    after = snapshot(world.root / 'world')
-    assert {key for key in after if key not in before} == {key for key in after if key.startswith('state/new')}
-    assert not world.places().record.exists(), 'a dry run may fill the pack cache, and writes nothing else'
-
-
-def test_the_way_back_the_old_engine_accepts_what_skill_sync_made(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    world = World.build(tmp_path)
-    world.set_local(engine=False)
     world.run_new()
-    made = snapshot(world.home)
-    world.set_local(engine=True)
-    caplog.set_level('INFO')
-    world.run_old(monkeypatch)
-    assert snapshot(world.home) == made
-    assert '[claude-code] skills' in caplog.text
-    assert '+ a' not in caplog.text, "the links are the old engine's own kind of link, so it keeps them"
-    assert '+ p' in caplog.text, 'it has no lock for the copies, so it installs the pack again over them'
+    before = snapshot(world.home), snapshot(world.state)
+    add_skill(world.origin / 'skills' / 'pk-edit', 'v2')
+    world.publish()
+    assert world.run_new(update=True, dry_run=True)
+    assert before == (snapshot(world.home), snapshot(world.state))
 
 
-# --------------------------------------------------------------------------- #
-# the ownership record
-# --------------------------------------------------------------------------- #
 def test_an_interrupted_run_is_finished_by_the_next_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     world = World.build(tmp_path)
-    world.set_local(engine=False)
     real, calls = tree.write_copy, []
 
     def dies_on_the_second(path: Path, source: Path) -> None:
@@ -167,7 +131,6 @@ def test_a_skill_dropped_while_a_run_was_interrupted_is_still_removed(
 ) -> None:
     """The copy was made but the run died before recording it; ``pending`` is what keeps it ours."""
     world = World.build(tmp_path)
-    world.set_local(engine=False)
     monkeypatch.setattr(Record, 'finished', lambda *_: (_ for _ in ()).throw(OSError('killed')))
     with pytest.raises(OSError, match='killed'):
         world.run_new()
@@ -193,7 +156,6 @@ def test_the_record_is_written_whole_and_a_broken_one_stops_the_run(tmp_path: Pa
 
 def test_a_name_taken_by_something_that_is_not_ours_is_left_alone(tmp_path: Path) -> None:
     world = World.build(tmp_path)
-    world.set_local(engine=False)
     add_skill(world.folder('claude-code') / 'a', 'my own a')
     add_skill(world.folder('antigravity') / 'pk-keep', 'my own copy')
     world.run_new()
@@ -210,12 +172,12 @@ def test_a_name_taken_by_something_that_is_not_ours_is_left_alone(tmp_path: Path
 
 def test_a_branch_that_cannot_be_read_or_is_empty_removes_nothing(tmp_path: Path) -> None:
     world = World.build(tmp_path)
-    world.set_local(engine=False)
     world.run_new()
     before = snapshot(world.home)
     shutil.rmtree(world.origin / 'skills')
     world.publish()
-    assert not world.run_new(update=True)
+    with pytest.raises(PackError):
+        world.run_new(update=True)
     assert snapshot(world.home) == before
 
 

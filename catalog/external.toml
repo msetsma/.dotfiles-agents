@@ -1,7 +1,4 @@
-# Installed items the catalog leaves alone on purpose, so `make agent-check` does
-# not list them as unmanaged. Machine-specific ones go in catalog/local.toml,
-# under the same [[allow]] tables.
-#
+# Reference inventory of independently managed resources.
 #   client  a client in clients.toml
 #   kind    mcp / skills / plugins / marketplaces / hooks / packages / extensions
 #   names   shell-style patterns (a hook's name is its command)

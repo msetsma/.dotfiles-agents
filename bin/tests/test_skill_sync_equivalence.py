@@ -1,13 +1,4 @@
-"""skill-sync against the old engine: the same folders from the same inputs.
-
-Each case starts both from one saved state (empty, or folders the old engine
-filled, then drifted, partly removed, or given hand-made neighbours), runs the old
-engine, restores the state, runs skill-sync, and compares the client folders:
-names, link or copy, link targets and the bytes of every copied file. skill-sync
-then runs again and must change nothing.
-
-Run with: uv run --with pytest --with tomlkit pytest bin/tests/test_skill_sync_equivalence.py
-"""
+"""Skill links, pack copies and repair across clients."""
 
 from __future__ import annotations
 
@@ -77,25 +68,17 @@ CASES: dict[str, Callable[[World], None]] = {
 }
 
 
-def _compare(world: World, monkeypatch: pytest.MonkeyPatch) -> dict:
-    """Run both from the current state; the folders they agree on."""
-    profile = (world.catalog / 'local.toml').read_text(encoding='utf-8').partition('[kinds]')[0]
-    kept = world.save()
-    world.run_old(monkeypatch)
-    old = snapshot(world.home)
-    world.restore(kept)
-    world.set_local(profile, engine=False)
+def _compare(world: World) -> dict:
     world.run_new()
     new = snapshot(world.home)
-    assert new == old
     assert not world.run_new(), 'a second apply must change nothing'
-    assert snapshot(world.home) == old
-    return old
+    assert snapshot(world.home) == new
+    return new
 
 
-def test_empty_target_gets_the_same_links_and_copies(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_empty_target_gets_the_same_links_and_copies(tmp_path: Path) -> None:
     world = World.build(tmp_path)
-    found = _compare(world, monkeypatch)
+    found = _compare(world)
     assert found['.claude/skills/a'] == ('link', str((world.catalog / 'skills' / 'a').resolve()))
     assert found['.gemini/config/skills/pk-keep'] == ('folder', None)
     assert found['.gemini/config/skills/pk-keep/notes.md'] == ('file', b'more\n')
@@ -103,22 +86,20 @@ def test_empty_target_gets_the_same_links_and_copies(tmp_path: Path, monkeypatch
 
 
 @pytest.mark.parametrize('case', CASES)
-def test_same_result_from_a_target_the_old_engine_filled(
-    case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_repeat_sync_after_changes(case: str, tmp_path: Path) -> None:
     world = World.build(tmp_path)
-    world.run_old(monkeypatch)
+    world.run_new()
     CASES[case](world)
     start = snapshot(world.home)
-    after = _compare(world, monkeypatch)
+    after = _compare(world)
     assert (after != start) == (case != 'populated'), 'the case must move something, or nothing was compared'
 
 
-def test_neighbours_survive_both(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_neighbours_survive_both(tmp_path: Path) -> None:
     world = World.build(tmp_path)
-    world.run_old(monkeypatch)
+    world.run_new()
     _neighbours(world)
-    found = _compare(world, monkeypatch)
+    found = _compare(world)
     for folder, _ in CLIENTS.values():
         assert found[f'{folder}/handmade/SKILL.md'][0] == 'file'
         assert found[f'{folder}/foreign'] == ('link', str((world.root / 'elsewhere' / 'mine').resolve()))
@@ -127,29 +108,12 @@ def test_neighbours_survive_both(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     assert '.claude/skills/b' not in found
 
 
-def test_old_engine_leaves_stale_copies_when_another_client_lost_one(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The one place they differ, and the old engine is the one that is wrong.
-
-    The ``skills`` CLI keeps one lock for every client. Filling the gap in one
-    client reinstalls the pack there and moves the lock to the new commit, so the
-    update check no longer sees that the other clients hold the old one.
-    """
+def test_repair_refreshes_every_client(tmp_path: Path) -> None:
     world = World.build(tmp_path)
-    world.run_old(monkeypatch)
+    world.run_new()
     _missing_copy(world)
     add_skill(world.origin / 'skills' / 'pk-edit', 'v2')
     world.publish()
-    kept = world.save()
-    world.run_old(monkeypatch)
-    old = snapshot(world.home)
-    world.restore(kept)
-    world.set_local(engine=False)
     world.run_new()
-    new = snapshot(world.home)
-    stale = {key for key in new if new[key] != old[key]}
-    assert stale == {'.claude/skills/pk-edit/SKILL.md', '.gemini/config/skills/pk-edit/SKILL.md'}
-    text = '---\nname: pk-edit\n---\n{}\n'
-    assert all(old[key] == ('file', text.format('v1').encode()) for key in stale)
-    assert all(new[key] == ('file', text.format('v2').encode()) for key in stale)
+    for client in CLIENTS:
+        assert b'v2' in (world.folder(client) / 'pk-edit' / 'SKILL.md').read_bytes()

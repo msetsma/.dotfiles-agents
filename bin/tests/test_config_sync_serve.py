@@ -1,15 +1,14 @@
-"""Equivalence and fake-launchd tests for the serve LaunchAgent replacement."""
+"""Fake launchd tests for the serve LaunchAgent replacement."""
 
 from __future__ import annotations
 
+import plistlib
 from pathlib import Path
 
 import pytest
 from agentkit import serve as new_serve
 from agentkit.ownership import Record
 from agentkit.source import load_source
-from agentsync import catalog as old_catalog, common, serve as old_serve
-from agentsync.catalog import load_mcp as old_load_mcp
 
 
 def _make_catalog(root: Path, *, servers: dict[str, str]) -> Path:
@@ -38,15 +37,9 @@ SERVED = {
 }
 
 
-def test_serve_plist_matches_engine_and_reconciles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_serve_plist_reconciles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cat = _make_catalog(tmp_path, servers=SERVED)
-    monkeypatch.setattr(common, 'CATALOG', cat)
-    monkeypatch.setattr(old_catalog, 'SERVE_PLATFORM', True)
-    local = common.load_local()
-    ctx = common.build_context(local)
-    old_mcp = old_load_mcp(ctx, local)
     log_dir = tmp_path / 'logs'
-    old_bytes = old_serve.render_plist(old_mcp['notes'], log_dir)
 
     calls: list[tuple[str, ...]] = []
     loaded: set[str] = set()
@@ -73,13 +66,15 @@ def test_serve_plist_matches_engine_and_reconciles(tmp_path: Path, monkeypatch: 
     assert dirty_win is False
     assert not agents_dir.exists()
 
-    # Darwin writes exact same plist bytes as old engine.
     dirty, rec = new_serve.sync_serve(
         source, Record(), record_path, dry_run=False, agents_dir=agents_dir, log_dir=log_dir
     )
     assert dirty is True
     plist = agents_dir / 'local.mcp.notes.plist'
-    assert plist.read_bytes() == old_bytes
+    job = plistlib.loads(plist.read_bytes())
+    assert job['Label'] == 'local.mcp.notes'
+    assert job['ProgramArguments'] == ['/shims/uv', 'run', 'notes-mcp', '--transport', 'http', '--port', '8101']
+    assert job['EnvironmentVariables']['MCP_BEARER_TOKEN'] == 'tok-123'
 
     # Second run changes nothing.
     dirty2, rec = new_serve.sync_serve(source, rec, record_path, dry_run=False, agents_dir=agents_dir, log_dir=log_dir)

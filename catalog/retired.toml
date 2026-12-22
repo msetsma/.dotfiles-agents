@@ -1,6 +1,6 @@
 # Resources that are no longer wanted.
 #
-# agent-sync scrubs these from every client it manages. Names are kept here
+# config-sync scrubs these from every client it manages. Names are kept here
 # even after the local files are clean, so a stale config on another machine
 # gets scrubbed on its next sync too. Entries take ~ and catalog ${VARS}
 # (AGENT_HOME, HOME, ...) like the rest of the catalog.

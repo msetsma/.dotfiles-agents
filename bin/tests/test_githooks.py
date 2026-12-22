@@ -2,7 +2,7 @@
 to each repository's own .git/hooks.
 
 Each test makes a throwaway repository whose local core.hooksPath points at
-githooks/, which is what `make githooks` sets globally.
+githooks/, which is what `mise run githooks` sets globally.
 
 Run with: uv run --with pytest pytest bin/tests/test_githooks.py
 """

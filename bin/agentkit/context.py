@@ -16,7 +16,7 @@ from typing import Any
 from .files import read_toml
 
 
-__all__ = ['ENV_REF', 'Context', 'expand', 'load_context']
+__all__ = ['ENV_REF', 'Context', 'expand', 'load_context', 'split_command']
 
 ENV_REF = re.compile(r'\$\{([A-Za-z0-9_]+)\}')
 
@@ -51,7 +51,7 @@ class Context:
     def command(self, name: str) -> tuple[str, list[str]]:
         """A command name as ``(executable, leading arguments)``; a list in ``[commands]`` gives both."""
         found = self.commands.get(name, name)
-        return (found, []) if isinstance(found, str) else (found[0], list(found[1:]))
+        return split_command(found)
 
 
 def load_context(catalog: Path, local: Mapping[str, Any]) -> Context:
@@ -66,3 +66,10 @@ def load_context(catalog: Path, local: Mapping[str, Any]) -> Context:
     commands = expand(paths.get('commands', {}), shared)
     full = {**shared, **expand(local.get('vars', {}), shared)}
     return Context(full, {**commands, **expand(local.get('commands', {}), full)})
+
+
+def split_command(command: str | list[str]) -> tuple[str, list[str]]:
+    """A command may be a list (``["cmd", "/c", "npx"]``): head + args prefix."""
+    if isinstance(command, str):
+        return command, []
+    return command[0], list(command[1:])

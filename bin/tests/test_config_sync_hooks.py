@@ -1,4 +1,4 @@
-"""Equivalence, hand-written protection, JSONC refusal and handover tests for hooks."""
+"""hand-written protection, JSONC refusal and handover tests for hooks."""
 
 from __future__ import annotations
 
@@ -9,9 +9,6 @@ from pathlib import Path
 import config_sync
 import pytest
 from agentkit.errors import CatalogError
-from agentsync import common
-from agentsync.catalog import load_catalogs, load_retired
-from agentsync.hooks import sync_hooks as old_sync_hooks
 
 
 def _setup_catalog(root: Path, *, hooks: dict[str, str], retired: Sequence[str] = (), local: str = '') -> Path:
@@ -34,18 +31,6 @@ def _setup_catalog(root: Path, *, hooks: dict[str, str], retired: Sequence[str] 
     return cat
 
 
-def _run_old(monkeypatch: pytest.MonkeyPatch, cat: Path) -> None:
-    monkeypatch.setattr(common, 'CATALOG', cat)
-    monkeypatch.setattr(common.CONFIG, 'dry_run', False)
-    local = common.load_local()
-    ctx = common.build_context(local)
-    cats = load_catalogs(ctx, local, local.get('profile', {}))
-    clients = common.load_toml(cat / 'clients.toml')
-    retired = load_retired(cat / 'retired.toml', ctx)
-    for client, blocks in clients.items():
-        old_sync_hooks(client, blocks['hooks'], cats['hooks'], retired['hook_commands'])
-
-
 def _run_new(root: Path, cat: Path, *, dry_run: bool = False) -> bool:
     places = config_sync.Places(cat, root / 'state')
     return config_sync.run(places, dry_run=dry_run, kinds=('hooks',), within=root)
@@ -63,11 +48,9 @@ SAMPLE_HOOKS = {
 }
 
 
-def test_hooks_equivalence_and_user_group_protection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_hooks_and_user_group_protection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     local = '[kinds]\nhooks = false\n'
-    old_root = tmp_path / 'old'
     new_root = tmp_path / 'new'
-    old_cat = _setup_catalog(old_root, hooks=SAMPLE_HOOKS, retired=['old-cmd'], local=local)
     new_cat = _setup_catalog(new_root, hooks=SAMPLE_HOOKS, retired=['old-cmd'], local=local)
 
     # Seed a hand-written group, a retired group, and a drifted catalog group.
@@ -81,18 +64,14 @@ def test_hooks_equivalence_and_user_group_protection(tmp_path: Path, monkeypatch
             ]
         },
     }
-    for root in (old_root, new_root):
-        home = root / 'home'
-        home.mkdir(parents=True, exist_ok=True)
-        (home / 'claude-settings.json').write_text(json.dumps(seed), encoding='utf-8')
+    home = new_root / 'home'
+    home.mkdir(parents=True, exist_ok=True)
+    (home / 'claude-settings.json').write_text(json.dumps(seed), encoding='utf-8')
 
-    _run_old(monkeypatch, old_cat)
     _run_new(new_root, new_cat)
 
-    for fname in ('claude-settings.json', 'codex-hooks.json'):
-        assert json.loads((new_root / 'home' / fname).read_text(encoding='utf-8')) == json.loads(
-            (old_root / 'home' / fname).read_text(encoding='utf-8')
-        )
+    codex = json.loads((new_root / 'home' / 'codex-hooks.json').read_text(encoding='utf-8'))
+    assert codex['hooks']['PostToolUse'][0]['hooks'][0]['command'] == '/repo/bin/clean-python'
     # User group stayed first.
     claude_hooks = json.loads((new_root / 'home' / 'claude-settings.json').read_text(encoding='utf-8'))['hooks']
     assert claude_hooks['PostToolUse'][0]['hooks'][0]['command'] == 'user-hook'
@@ -119,10 +98,8 @@ def test_hooks_ownership_removes_dropped_hook_and_refuses_jsonc(tmp_path: Path) 
 
 def test_hooks_handover_and_duplicate_key_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cat = _setup_catalog(tmp_path, hooks=SAMPLE_HOOKS, local='[kinds]\nhooks = true\n')
-    assert _run_new(tmp_path, cat) is False
-    assert not (tmp_path / 'home' / 'claude-settings.json').exists()
-
-    _run_old(monkeypatch, cat)
+    (cat / 'local.toml').unlink()
+    assert _run_new(tmp_path, cat)
     before = json.loads((tmp_path / 'home' / 'claude-settings.json').read_text(encoding='utf-8'))
     (cat / 'local.toml').write_text('[kinds]\nhooks = false\n', encoding='utf-8')
     assert _run_new(tmp_path, cat, dry_run=True) is False

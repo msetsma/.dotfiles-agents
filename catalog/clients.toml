@@ -46,7 +46,7 @@ path = "~/.claude/skills"
 path  = "~/.claude/skills"
 agent = "claude-code"
 
-# Marketplace plugins: agent-sync merges enabledPlugins + extraKnownMarketplaces
+# Marketplace plugins: config-sync merges enabledPlugins + extraKnownMarketplaces
 # (catalog plugins with an `order` key first, lowest first, ties by name; every
 # other entry, catalog or hand-installed, keeps its slot; new catalog plugins
 # append by name) and owns
@@ -64,7 +64,7 @@ format    = "json"
 container = ["hooks"]
 style     = "claude-code"
 
-# Claude Code's global instructions. agent-sync owns a marked block; the rest
+# Claude Code's global instructions. config-sync owns a marked block; the rest
 # of CLAUDE.md (hand-written rules, other tools' blocks) is left alone.
 [claude-code.instructions]
 path = "~/.claude/CLAUDE.md"
@@ -88,7 +88,7 @@ format    = "json"
 container = ["hooks"]
 style     = "codex"
 
-# The catalog does not manage Codex plugins; the unmanaged report lists them.
+# The catalog does not manage Codex plugins.
 [codex.codex_plugins]
 path = "~/.codex/config.toml"
 
@@ -106,12 +106,5 @@ path = "~/.codex/AGENTS.md"
 path  = "~/.gemini/config/skills"
 agent = "antigravity"
 
-# pi rewrites settings.json itself (changelog version, `pi install`, `pi config`),
-# so agent-sync only merges the `packages` list: catalog entries are replaced by
-# identity (source minus @version), hand-installed packages are left alone.
-# Declaring a package doesn't download it; `install` reconciles node_modules.
-[pi.packages]
-path    = "~/.pi/agent/settings.json"
-# Read by the unmanaged report only.
-extensions = "~/.pi/agent/extensions"
-install = ["pi", "update", "--extensions"]
+# Retain the profile entry for existing local client lists. Sync leaves pi alone.
+[pi]

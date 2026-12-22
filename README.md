@@ -1,11 +1,11 @@
 <p><img src="docs/icon.png" alt="Dotfiles Agents icon" width="96" /></p>
 
-# Agent configs: MCP servers, skills, plugins, hooks, instructions & pi packages
+# Agent configs: MCP servers, skills, plugins, hooks, instructions
 
 [![License: Apache-2.0](https://img.shields.io/github/license/msetsma/.dotfiles-agents?style=flat-square)](https://github.com/msetsma/.dotfiles-agents/blob/main/LICENSE) [![Last commit](https://img.shields.io/github/last-commit/msetsma/.dotfiles-agents?style=flat-square)](https://github.com/msetsma/.dotfiles-agents/commits/main)
 
 This repo sets up my coding agents from one place. Each MCP server, skill,
-plugin, hook, instruction and pi package is written down once in
+plugin, hook, and instruction is written down once in
 [`catalog/`](catalog/). One command copies all of it into every agent.
 
 ---
@@ -50,10 +50,9 @@ exists, so the first `mise run update` needs the personal key in
 │   ├── plugins/<name>.toml # Claude Code plugins
 │   ├── hooks/<name>.toml   # Claude Code and Codex hooks
 │   ├── instructions/*.toml # per-agent prompts (text in <name>.md)
-│   ├── packages/*.toml     # pi packages (folder made with the first one)
 │   ├── clients.toml        # where each agent keeps each kind of resource
 │   ├── paths.toml          # command paths and ${VARS} for the Mac
-│   ├── external.toml       # items other apps install, which sync should not report
+│   ├── external.toml       # reference inventory of items other apps install
 │   ├── local.toml          # this machine's settings and secrets (not in git)
 │   └── retired.toml        # resources sync removes from every agent
 ├── bin/
@@ -120,7 +119,6 @@ comments in it, and never logs rendered entries or tokens.
 | Codex          | hooks        | `~/.codex/hooks.json` → `hooks`                                   | merge    |
 | Codex          | instructions | `~/.codex/AGENTS.md`                                              | block    |
 | Antigravity    | skill packs  | `~/.gemini/config/skills/`                                        | install  |
-| pi             | packages     | `~/.pi/agent/settings.json` → `packages`                          | merge    |
 
 
 ## Resource kinds
@@ -131,16 +129,12 @@ catalog/skillpacks/<name>.toml   # a GitHub repo and branch full of skills
 catalog/plugins/<name>.toml      # a [marketplace] block + plugin id
 catalog/hooks/<name>.toml        # event + matcher + command
 catalog/instructions/<name>.toml # + <name>.md
-catalog/packages/<name>.toml     # source + optional resource filters
 ```
 
 - **Skills** are linked one by one.
 - **Skill packs** name a GitHub `repo` and a branch (`ref`) that holds many
-  skills. Sync installs the pack for any listed agent that is missing one of its
-  skills. It never touches a pack that is complete. `make agent-update` compares
-  the installed skills with the branch. If they differ, it reinstalls the pack
-  and removes skills the branch dropped. The `skills` CLI keeps a record in
-  `~/.agents/.skill-lock.json`. Leave that file alone.
+  skills. `mise run outdated` compares a temporary clone against the client
+  folders. `mise run update` refreshes the cache and applies the changes.
 - **Claude Code plugins** need `plugin = "<name>@<marketplace>"` and a
   `[marketplace]` block. The block is `source = "github"` with `repo`, `"git"`
   with `url`, or `"directory"` with `path`. Sync turns the plugin on, adds its
@@ -153,18 +147,11 @@ catalog/packages/<name>.toml     # source + optional resource filters
 - **Hooks** are added next to any hooks you already have.
 - **Instructions** are written per agent (Claude Code, Codex) inside a
   `<!-- dotfiles-agents:begin/end -->` block.
-- **pi packages** are matched by source, without the `@version`, so packages you
-  `pi install` by hand stay put. Optional `extensions`, `skills`, `prompts` and
-  `themes` lists filter what pi loads. Sync runs `pi update --extensions` when a
-  package is added or changed. Changes made with `pi config` get overwritten on
-  the next sync, so copy them into the TOML.
-
 `hooks/example-hook.toml` is a template to copy.
 
 ## Removing things
 
-Add the name to `catalog/retired.toml`. For a hook, add its command. For a pi
-package, add its source. On every machine, sync then removes it:
+Add the name to `catalog/retired.toml`. For a hook, add its command. On every machine, sync then removes it:
 
 - MCP servers and hooks are taken out of each agent's config.
 - Skill symlinks are deleted.
@@ -176,16 +163,8 @@ plugins. Remove those by hand.
 
 ## Unmanaged items
 
-`make agent-check` ends with a list of things installed in an agent that don't
-come from the catalog: MCP servers, skills, plugins, marketplaces, hooks, pi
-packages and pi extensions. `make sync` only prints how many there are. Sync
-never removes these by itself. For each one, pick one:
-
-- **Manage it:** add a catalog entry.
-- **Remove it:** see [Removing things](#removing-things).
-- **Allow it:** add an `[[allow]]` table with a `reason` to
-  [`catalog/external.toml`](catalog/external.toml). If it only applies to one
-  machine, put it in that machine's `catalog/local.toml`.
+Sync tracks its own writes. It leaves unrelated items alone. The historical
+inventory in `catalog/external.toml` is for reference only.
 
 ## Project-only servers
 
@@ -309,7 +288,7 @@ Short command names like `uv`, `npx` and `entra-mcp` are looked up in
 ### Instructions
 
 None right now. To add one, create `catalog/instructions/<name>.toml` and
-`<name>.md`, and run `make sync`.
+`<name>.md`, and run `mise run sync`.
 
 ### Claude Code plugins
 
@@ -318,12 +297,7 @@ None right now. To add one, create `catalog/instructions/<name>.toml` and
 | `style` | [`mods/`](mods/) (msetsma-mods) | Restyles Claude Code from a `/style` pane. Keep it first among mods in `enabledPlugins` |
 | `sidebar` | [`mods/`](mods/) (msetsma-mods) | A `/sidebar` pane: usage, cost, git, todos, subagents, MCP servers, tool activity |
 
-### pi packages
-
-None right now. [`catalog/retired.toml`](catalog/retired.toml) lists the old
-sources sync removes from pi. To add a package, create
-`catalog/packages/<name>.toml`, take its source out of `retired.toml` if it is
-listed there, and run `make sync`.
+Pi packages are managed outside this repo. No pi packages are cataloged.
 
 ## Python gate
 
@@ -401,7 +375,7 @@ version (git HEAD), so editing an old file doesn't make you fix all of it:
   more unstaged changes is refused, because the check reads the working copy.
   `git commit --no-verify` skips the check when you really need to.
 
-Install the commit hook once per machine with `make githooks`. It sets the
+Install the commit hook once per machine with `mise run githooks`. It sets the
 global `core.hooksPath` to `githooks/`. Every other hook there passes through to
 the repo's own `.git/hooks/<name>`, so tools like pre-commit and git-lfs keep
 working. A repo with its own `core.hooksPath` skips the global hooks.
@@ -419,7 +393,7 @@ one machine live in `catalog/local.toml`, which git ignores. See
 Each machine can have a `[profile]` in its `catalog/local.toml` to pick what it
 gets. With no profile, everything in the catalog goes to every agent.
 
-The Mac's profile syncs only to Claude Code, Claude Desktop and pi, and skips
+The Mac's profile syncs only to Claude Code and Claude Desktop, and skips
 `personal` items:
 
 ```toml
@@ -463,24 +437,22 @@ What happens to an item a profile leaves out:
   Hand-made entries are never touched. `catalog/retired.toml` still scrubs
   legacy items that were written before the ownership record existed.
 
-A `[kinds]` table in `catalog/local.toml` turns a whole kind off on that
-machine (`skills = false`, `serve = false`, `update = false`, ...). Sync and
-`agent-update` then neither write nor remove anything of that kind, and
-`make agent-check` prints one "off" line for it. The kinds and the details are
-in [AGENTS.md](AGENTS.md#the-per-kind-switch).
+Sync runs all supported kinds by default. Older local handoff flags are ignored.
+The optional `[kinds]` setting `update = false` disables package checks and
+installs. Skill refresh and config sync are separate tasks.
 
 `clients = "auto"` keeps each agent in `catalog/clients.toml` whose config
 
 folder exists (it checks the parent folder of each configured `path`). Claude
 Code always counts, because the parent of `~/.claude.json` is your home folder.
-The code is in [`bin/agent_profile.py`](bin/agent_profile.py), and the full
+The code is in [`bin/agentkit/source.py`](bin/agentkit/source.py), and the full
 example is in `catalog/local.toml.example`.
 
 `${AGENT_HOME}` and other `~` paths use forward slashes on Windows too, because
 they end up in bash hook commands.
 
 On Windows: install uv (`irm https://astral.sh/uv/install.ps1 | iex`), turn on
-Developer Mode (for skill symlinks), and run `make` from Git Bash. Claude Code
+Developer Mode (for skill symlinks), and run `mise run sync`. Claude Code
 runs the `python-clean` hooks through Git Bash. ruff's global config is in
 `%APPDATA%\ruff\ruff.toml` there, and `bin/clean-python` reads it too.
 
@@ -519,29 +491,6 @@ Other report messages:
 - `on <branch>, not <default>`: the clone isn't on its default branch.
 - `manual (not tracked)`
 
-## Cutover from the old engine
-
-The replacement tools (`bin/skill_sync.py` and `bin/config_sync.py`) act on a
-kind only after `catalog/local.toml` hands that kind over under `[kinds]`
-(`skills`, `skillpacks`, `instructions`, `mcp`, `hooks`, `marketplace`,
-`serve`):
-
-```toml
-[kinds]
-skills       = false
-skillpacks   = false
-instructions = false
-mcp          = false
-hooks        = false
-marketplace  = false
-serve        = false
-```
-
-Windows is cut over on every active kind. To cut over on another machine:
-`mise trust`, `mise run check` (expect "no changes" for every target), add the
-`[kinds]` lines, then run `mise run sync` twice (the second run reports
-"already in sync").
-
 ## Adding or changing a resource
 
 1. **Server:** add or edit `catalog/mcp/<name>.toml`. Set `clients = [...]`, and
@@ -557,10 +506,8 @@ Windows is cut over on every active kind. To cut over on another machine:
 5. **Plugin:** add `catalog/plugins/<name>.toml` with `plugin` and a
    `[marketplace]` block for Claude Code.
 6. **Instruction:** add `catalog/instructions/<name>.toml` and `<name>.md`.
-7. **pi package:** add `catalog/packages/<name>.toml` (`source = "npm:..."`,
-   `clients = ["pi"]`). Don't run `pi install` yourself.
-8. **Removing something:** remove it from the catalog (or add it to
+7. **Removing something:** remove it from the catalog (or add it to
    `catalog/retired.toml` so other machines scrub it too).
-9. Run `mise run check`, then `mise run sync`.
-10. Add or update its row in the [Inventory](#inventory). Every server, skill,
-    skill pack, plugin, hook, instruction and package has one.
+8. Run `mise run check`, then `mise run sync`.
+9. Add or update its row in the [Inventory](#inventory). Every server, skill,
+    skill pack, plugin, hook, and instruction has one.

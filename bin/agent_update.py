@@ -29,8 +29,7 @@ The ``[package]`` block on each server says how it's kept current:
   manager = "manual"   a binary / app updated by hand.
   manager = "remote"   a hosted endpoint.
 
-Skill packs (catalog/skillpacks) are checked too, as manager "skills": installed
-skills are compared with the pack's branch, then reinstalled when they differ.
+Skill packs are checked and refreshed separately by skill-sync.
 
 How it fits together: each catalog entry becomes a ``Server`` (its ``path``
 expanded and ``build`` steps mapped once). A status function per manager (the
@@ -45,12 +44,7 @@ Usage
   agent-update --no-fetch report without contacting git remotes
   agent-update --apply    apply catalog pin bumps, uv upgrades and locks, git
                           clones/pulls/builds, then re-sync every agent
-                          (bin/agent-sync) when any step was applied. A failed
-                          re-sync exits nonzero.
-
-Servers excluded by this machine's ``[profile]`` (catalog/local.toml) are skipped.
-``[kinds]`` there switches this tool off (``update = false``: nothing is checked
-or applied) or keeps skill packs out of it (``skillpacks = false``).
+                          through mise unless the calling task owns the sync.
 """
 
 from __future__ import annotations
@@ -72,13 +66,9 @@ from typing import Any
 
 # Sibling modules, importable even when the script dir is not on sys.path (-P).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from agent_profile import is_selected, split_command
 from agent_text import first_line, last_line, latest_tag
-from agentsync.bash import find_bash
-from agentsync.catalog import load_raw
-from agentsync.common import attach_console, build_context, expand, load_local
-from agentsync.kinds import Switch, load_switch, say_off
-from agentsync.skillpacks import PackUpdate, load_pack_targets, pack_drift
+from agentkit.context import expand, split_command
+from agentkit.source import Source, load_source
 
 
 log = logging.getLogger(__name__)
@@ -358,7 +348,7 @@ class Manual:
     server: Server
 
 
-type Update = CatalogBump | ProjectBump | UvUpgrade | Clone | Pull | Rebuild | PackUpdate | Manual
+type Update = CatalogBump | ProjectBump | UvUpgrade | Clone | Pull | Rebuild | Manual
 
 
 @dataclass(frozen=True)
@@ -494,18 +484,6 @@ def uv_project_status(server: Server, check: Check) -> Status:
     return Status(f'{ref} (up to date)')
 
 
-def skills_status(server: Server, check: Check) -> Status:
-    pack, agents = server.pkg['pack'], server.pkg['agents']
-    if not check.fetch:
-        return Status(f'{pack.ref} (not checked: --no-fetch)')
-    drift = pack_drift(pack)
-    if drift is None:
-        return Status(f'could not read {pack.repo}#{pack.ref}')
-    if not drift:
-        return Status(f'{pack.ref} (up to date)')
-    return Status(f'{pack.ref}: {drift}', (PackUpdate(pack, agents, drift),))
-
-
 type StatusFn = Callable[[Server, Check], Status]
 
 
@@ -523,7 +501,6 @@ STATUS: Mapping[str, StatusFn] = {
     'uv-tool': uv_tool_status,
     'git': git_status,
     'uv-project': uv_project_status,
-    'skills': skills_status,
     'source': fixed('local source (always current)'),
     'remote': fixed('remote (hosted)'),
     'manual': fixed('manual (not tracked)'),
@@ -547,30 +524,19 @@ def print_table(rows: Sequence[tuple[Server, Status]]) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# re-sync through bash
-# --------------------------------------------------------------------------- #
-def run_agent_sync(bash: str) -> int | OSError:
-    """bin/agent-sync's exit code under ``bash``, or the error that stopped it starting."""
-    try:
-        return subprocess.run([bash, str(REPO / 'bin' / 'agent-sync')], check=False).returncode
-    except OSError as e:
-        return e
-
-
 def resync() -> bool:
-    """Run bin/agent-sync through bash: Windows cannot exec a bash script directly."""
-    bash = find_bash()
-    if bash is None:
-        log.error('  no usable bash found (install Git for Windows)')
+    """Standalone applies refresh clients through the same task as a manual sync."""
+    mise = shutil.which('mise')
+    if not mise:
+        log.error('mise not found on PATH')
         return False
-    result = run_agent_sync(bash)
-    if isinstance(result, OSError):
-        log.error('  could not run %s: %s', bash, result)
+    try:
+        return subprocess.run([mise, 'run', 'sync'], cwd=REPO, check=False).returncode == 0
+    except OSError:
+        log.exception('could not run mise')
         return False
-    return result == 0
 
 
-# --------------------------------------------------------------------------- #
 # apply: one function per update kind, each taking its one record
 # --------------------------------------------------------------------------- #
 def run_build(server: Server) -> list[str]:
@@ -675,15 +641,12 @@ def apply_one(update: Update) -> Outcome:
             return apply_pull(update)
         case Rebuild():
             return apply_rebuild(update)
-        case PackUpdate():
-            log.info('  skills: %s (%s)', update.pack.name, update.drift)
-            return step(update.apply())
         case Manual():
             return report_manual(update)
 
 
 # The order --apply runs update kinds in; within a kind, check order.
-KIND_ORDER: tuple[type, ...] = (CatalogBump, ProjectBump, UvUpgrade, Clone, Pull, Rebuild, PackUpdate, Manual)
+KIND_ORDER: tuple[type, ...] = (CatalogBump, ProjectBump, UvUpgrade, Clone, Pull, Rebuild, Manual)
 
 
 def apply_plan(plan: Plan) -> Outcome:
@@ -693,17 +656,19 @@ def apply_plan(plan: Plan) -> Outcome:
     return out
 
 
-def apply_updates(plan: Plan) -> list[str]:
+def apply_updates(plan: Plan, *, sync: bool = True) -> list[str]:
     """Apply the plan, then re-sync if anything was applied; return one message per failed step."""
     log.info('\napplying...')
     out = apply_plan(plan)
     failures = list(out.failures)
+    if not sync:
+        return failures
     if not out.applied:
         log.info('\nnothing applied; no re-sync needed')
         return failures
     log.info('\nre-syncing configs...')
     if not resync():
-        failures.append('re-sync failed: bin/agent-sync exited nonzero')
+        failures.append('re-sync failed: mise run sync exited nonzero')
     return failures
 
 
@@ -721,7 +686,7 @@ def run_uv_check(uv: tuple[str, ...], fetch: bool) -> Check:
 
 def report_footer(plan: Plan, fetched: bool) -> str:
     if plan.pending():
-        return 'run `make agent-update` (or agent-update --apply) to apply'
+        return 'run `mise run update` (or agent-update --apply) to apply'
     if not fetched:
         return 'nothing pending (remotes not checked: --no-fetch)'
     return 'everything is current'
@@ -730,37 +695,27 @@ def report_footer(plan: Plan, fetched: bool) -> str:
 # --------------------------------------------------------------------------- #
 # entry point
 # --------------------------------------------------------------------------- #
-def load_servers(local: dict, ctx: dict, switch: Switch) -> list[Server]:
-    """Catalog servers with a ``[package]`` block, and skill packs, that this machine's profile selects."""
-    if not switch.is_on('skillpacks'):
-        say_off('agent-update', 'skillpacks')
-    profile = local.get('profile', {})
-    servers: dict[str, Server] = {}
-    for path in sorted((CATALOG / 'mcp').glob('*.toml')):
-        raw = load_raw(path, 'mcp', local)
-        if raw.get('package') and is_selected(raw, profile):
-            servers[raw['name']] = Server.from_catalog(raw['name'], path, raw['package'], ctx)
-    packs = [
-        Server(name, path, {'manager': 'skills', 'pack': pack, 'agents': agents})
-        for name, path, pack, agents in (load_pack_targets(local, ctx) if switch.is_on('skillpacks') else [])
-    ]
-    return [*servers.values(), *packs]
+def load_servers(source: Source, ctx: dict) -> list[Server]:
+    servers = []
+    for path, raw in source.entries('mcp'):
+        if raw.get('package') and source.wants(raw):
+            servers.append(Server.from_catalog(raw['name'], path, raw['package'], ctx))
+    return servers
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description='Check/apply MCP + runtime updates.')
     ap.add_argument('--apply', action='store_true', help='apply updates (default: report)')
     ap.add_argument('--no-fetch', action='store_true', help='skip git remotes (fetch and tag lookups)')
+    ap.add_argument('--no-sync', action='store_true', help='leave sync to the calling mise task')
     args = ap.parse_args()
-    attach_console(log)
-
-    local = load_local()
-    switch = load_switch(local)
-    if not switch.is_on('update'):
-        say_off('agent-update', 'update')
+    logging.basicConfig(level=logging.INFO, format='%(message)s', stream=sys.stdout)
+    source = load_source(CATALOG, sys.platform)
+    if source.local.get('kinds', {}).get('update') is False:
+        log.info('package updates disabled in catalog/local.toml')
         return 0
-    ctx = build_context(local)
-    servers = load_servers(local, ctx, switch)
+    ctx = {**source.context.vars, 'commands': source.context.commands}
+    servers = load_servers(source, ctx)
 
     uv = tuple(uv_argv(ctx))
     check = run_uv_check(uv, fetch=not args.no_fetch)
@@ -780,7 +735,7 @@ def main() -> int:
         log.info(report_footer(plan, fetched=check.fetch))
         return 0
 
-    failures = [*unchecked, *apply_updates(plan)]
+    failures = [*unchecked, *apply_updates(plan, sync=not args.no_sync)]
     if failures:
         log.error('\n%d step(s) failed:', len(failures))
         for failure in failures:

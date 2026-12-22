@@ -19,7 +19,7 @@ __pycache__/
 dist/
 build/
 
-# MCP server repos cloned by `make agent-update` (see catalog/mcp/*.toml [package])
+# MCP server repos cloned by `mise run update` (see catalog/mcp/*.toml [package])
 /vendor/
 
 # SQLite databases and their WAL/SHM/journal sidecars - never commit these

@@ -1,0 +1,9 @@
+{
+  "empty": "<!-- dotfiles-agents:begin (managed by agent-sync; edit catalog/instructions/ instead) -->\n<!-- instructions: a -->\n# Rule A\nKeep it clean.\n<!-- dotfiles-agents:end -->\n",
+  "hand-notes": "Top note\n\nBottom note\n\n<!-- dotfiles-agents:begin (managed by agent-sync; edit catalog/instructions/ instead) -->\n<!-- instructions: a, b -->\nRule A\n\nRule B\n<!-- dotfiles-agents:end -->\n",
+  "unmanaged-exact-copy": "<!-- dotfiles-agents:begin (managed by agent-sync; edit catalog/instructions/ instead) -->\n<!-- instructions: a -->\n# Rule A\nKeep it clean.\n<!-- dotfiles-agents:end -->\n",
+  "drifted": "Header\n\n<!-- dotfiles-agents:begin (managed by agent-sync; edit catalog/instructions/ instead) -->\n<!-- instructions: a -->\nnew body\n<!-- dotfiles-agents:end -->\n\nFooter\n",
+  "partly-removed-and-retired": "Header\n\n<!-- dotfiles-agents:begin (managed by agent-sync; edit catalog/instructions/ instead) -->\n<!-- instructions: a -->\nA\n<!-- dotfiles-agents:end -->\n",
+  "narrowed-profile": "<!-- dotfiles-agents:begin (managed by agent-sync; edit catalog/instructions/ instead) -->\n<!-- instructions: a -->\nA\n<!-- dotfiles-agents:end -->\n",
+  "all-removed-unlinks-empty": null
+}

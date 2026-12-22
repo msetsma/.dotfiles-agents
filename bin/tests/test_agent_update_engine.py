@@ -17,8 +17,7 @@ from types import ModuleType
 from typing import Any, NoReturn
 
 import pytest
-from agentsync.common import build_context
-from agentsync.skillpacks import Drift, Pack
+from agentkit.context import load_context
 
 
 BIN = Path(__file__).resolve().parents[1]
@@ -103,17 +102,17 @@ def at(up: ModuleType, path: Path, build: list[list[str]] | None = None, name: s
 
 
 # --------------------------------------------------------------------------- #
-# M4: re-sync goes through bash and reports failure
+# M4: re-sync uses mise and reports failure
 # --------------------------------------------------------------------------- #
-def test_resync_runs_agent_sync_through_bash(up: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_resync_uses_mise(up: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
     seen = []
     monkeypatch.setattr(
         up.subprocess, 'run', lambda cmd, **kw: seen.append(cmd) or up.subprocess.CompletedProcess(cmd, 0)
     )
     assert up.resync() is True
     cmd = seen[0]
-    assert Path(cmd[0]).stem.lower() == 'bash'
-    assert Path(cmd[1]) == REPO / 'bin' / 'agent-sync'
+    assert Path(cmd[0]).stem == 'mise'
+    assert cmd[1:] == ['run', 'sync']
 
 
 def test_resync_failure_is_an_apply_failure(up: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -122,7 +121,7 @@ def test_resync_failure_is_an_apply_failure(up: ModuleType, monkeypatch: pytest.
     monkeypatch.setattr(up.subprocess, 'run', lambda cmd, **kw: up.subprocess.CompletedProcess(cmd, 2))
     plan = up.Plan(updates=(up.CatalogBump(up.Server('x', cat, {}), '1.0', '1.1'),))
     failures = up.apply_updates(plan)
-    assert any('agent-sync' in f for f in failures)
+    assert any('mise run sync' in f for f in failures)
 
 
 # --------------------------------------------------------------------------- #
@@ -176,7 +175,7 @@ def test_resync_failure_after_pull_is_a_failure(
     fake_sh(up, monkeypatch, {'pull': (0, 'Fast-forward\n', '')})
     record_resync(up, monkeypatch, ok=False)
     failures = up.apply_updates(up.Plan(updates=(up.Pull(at(up, tmp_path), 'main'),)))
-    assert failures == ['re-sync failed: bin/agent-sync exited nonzero']
+    assert failures == ['re-sync failed: mise run sync exited nonzero']
 
 
 # --------------------------------------------------------------------------- #
@@ -232,7 +231,7 @@ def test_build_steps_accept_argv_lists_and_strings(up: ModuleType) -> None:
 
 
 def test_build_npm_honours_local_commands_mapping(up: ModuleType) -> None:
-    ctx = build_context({'commands': {'npm': ['C:/node/npm.cmd', '--no-fund']}})
+    ctx = {'commands': load_context(up.CATALOG, {'commands': {'npm': ['C:/node/npm.cmd', '--no-fund']}}).commands}
     steps = up.build_steps({'build': [['npm', 'ci']]}, ctx)
     assert steps == (('C:/node/npm.cmd', '--no-fund', 'ci'),)
 
@@ -544,49 +543,11 @@ def test_build_is_not_planned_twice_when_pulling(
 
 
 # --------------------------------------------------------------------------- #
-# resync: pick Git Bash on Windows, record a missing bash as a failure
-# --------------------------------------------------------------------------- #
-def test_find_bash_prefers_git_bash_on_windows(up: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    git = tmp_path / 'Git' / 'cmd' / 'git.exe'
-    bash = tmp_path / 'Git' / 'bin' / 'bash.exe'
-    for f in (git, bash):
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text('')
-    monkeypatch.setattr(
-        up.shutil, 'which', lambda name, path=None: str(git) if name == 'git' else r'C:\WINDOWS\system32\bash.EXE'
-    )
-    assert up.find_bash(windows=True) == str(bash)
-
-
-def test_find_bash_skips_wsl_and_store_stubs(up: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    sys32 = tmp_path / 'Windows' / 'System32'
-    apps = tmp_path / 'AppData' / 'Local' / 'Microsoft' / 'WindowsApps'
-    good = tmp_path / 'msys' / 'usr' / 'bin'
-    for d in (sys32, apps, good):
-        d.mkdir(parents=True)
-        (d / 'bash.exe').write_text('')
-    monkeypatch.setenv('PATH', up.os.pathsep.join(map(str, (sys32, apps, good))))
-    monkeypatch.setattr(up.shutil, 'which', lambda name, path=None: None)
-    assert up.find_bash(windows=True) == str(good / 'bash.exe')
-
-
-def test_find_bash_on_posix_uses_path(up: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(up.shutil, 'which', lambda name, path=None: '/bin/bash' if name == 'bash' else None)
-    assert up.find_bash(windows=False) == '/bin/bash'
-
-
-def test_resync_without_bash_is_a_failure_not_a_crash(
-    up: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    def boom(cmd: Sequence[str], **kw: Any) -> NoReturn:
-        raise FileNotFoundError(2, 'not found', cmd[0])
-
-    monkeypatch.setattr(up.subprocess, 'run', boom)
-    assert up.resync() is False
-    cat = tmp_path / 'x.toml'
-    cat.write_text('[package]\nref = "1.0"\n')
-    failures = up.apply_updates(up.Plan(updates=(up.CatalogBump(up.Server('x', cat, {}), '1.0', '1.1'),)))
-    assert any('agent-sync' in f for f in failures)
+def test_task_owned_sync_is_deferred(up: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    runs = record_resync(up, monkeypatch)
+    monkeypatch.setattr(up, 'apply_plan', lambda plan: up.Outcome(applied=True))
+    assert up.apply_updates(up.Plan(updates=()), sync=False) == []
+    assert runs == []
 
 
 def test_uv_argv_prefers_env_then_commands_then_path(up: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -641,7 +602,7 @@ def test_build_steps_are_only_read_for_git(up: ModuleType) -> None:
 
 
 def test_every_documented_manager_is_dispatched(up: ModuleType) -> None:
-    assert set(up.STATUS) == {'npm', 'uv-tool', 'git', 'uv-project', 'skills', 'source', 'remote', 'manual'}
+    assert set(up.STATUS) == {'npm', 'uv-tool', 'git', 'uv-project', 'source', 'remote', 'manual'}
     check = up.Check(fetch=False)
     assert up.server_status(server(up, {'manager': 'source'}), check).text == 'local source (always current)'
     assert up.server_status(server(up, {'manager': 'remote'}), check).text == 'remote (hosted)'
@@ -687,38 +648,6 @@ def test_apply_runs_kinds_in_fixed_order(up: ModuleType, monkeypatch: pytest.Mon
 
 
 # --------------------------------------------------------------------------- #
-# skill packs
-# --------------------------------------------------------------------------- #
-def pack_server(up: ModuleType) -> Any:
-    pkg = {'manager': 'skills', 'pack': Pack('p', 'me/pack', 'dist'), 'agents': ('codex',)}
-    return up.Server('p', Path('p.toml'), pkg)
-
-
-@pytest.mark.parametrize(
-    ('drift', 'text'),
-    [(None, 'could not read me/pack#dist'), (Drift(), 'dist (up to date)')],
-    ids=['unreadable', 'same'],
-)
-def test_pack_without_drift_plans_nothing(
-    up: ModuleType, monkeypatch: pytest.MonkeyPatch, drift: Drift | None, text: str
-) -> None:
-    monkeypatch.setattr(up, 'pack_drift', lambda pack: drift)
-    assert up.server_status(pack_server(up), up.Check(fetch=True)) == up.Status(text)
-
-
-def test_pack_drift_is_applied_and_resynced(up: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(up, 'pack_drift', lambda pack: Drift(changed=('a',)))
-    status = up.server_status(pack_server(up), up.Check(fetch=True))
-    assert status.text == 'dist: 1 changed'
-    applied: list = []
-    monkeypatch.setattr(up.PackUpdate, 'apply', lambda self: applied.append(self.agents) or [])
-    runs = record_resync(up, monkeypatch)
-    assert up.apply_updates(up.plan_from([status])) == []
-    assert applied == [('codex',)]
-    assert runs == [1]
-
-
-# --------------------------------------------------------------------------- #
 # a check that could not run is a failure, not "up to date"
 # --------------------------------------------------------------------------- #
 def test_npm_lookup_failure_is_a_failed_status(up: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -749,3 +678,28 @@ def test_failed_checks_lists_only_failed_rows(up: ModuleType) -> None:
     a = server(up, {'manager': 'npm', 'name': 'a'})
     rows = [(a, up.Status('npm lookup failed', failed=True)), (a, up.Status('up to date'))]
     assert up.failed_checks(rows) == [f'{a.name}: npm lookup failed']
+
+
+def test_package_source_preserves_paths_and_applies_machine_overrides(tmp_path: Path, up: ModuleType) -> None:
+    folder = tmp_path / 'mcp'
+    folder.mkdir()
+    for name in ('keep', 'skip'):
+        (folder / f'{name}.toml').write_text(
+            f'name = "{name}"\n[package]\nmanager = "git"\npath = "base"\n', encoding='utf-8'
+        )
+    for name in ('clients', 'paths'):
+        (tmp_path / f'{name}.toml').write_text('', encoding='utf-8')
+    (tmp_path / 'local.toml').write_text(
+        '[profile]\nexclude = ["skip"]\n[mcp.keep.package]\npath = "local"\n', encoding='utf-8'
+    )
+    servers = up.load_servers(up.load_source(tmp_path, 'win32'), {})
+    assert [(s.catalog, s.manager, s.checkout) for s in servers] == [(folder / 'keep.toml', 'git', 'local')]
+
+
+def test_package_updates_can_be_disabled(tmp_path: Path, up: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ('clients', 'paths'):
+        (tmp_path / f'{name}.toml').write_text('', encoding='utf-8')
+    (tmp_path / 'local.toml').write_text('[kinds]\nupdate = false\n', encoding='utf-8')
+    monkeypatch.setattr(up, 'CATALOG', tmp_path)
+    monkeypatch.setattr(sys, 'argv', ['agent-update', '--apply'])
+    assert up.main() == 0

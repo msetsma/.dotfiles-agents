@@ -10,7 +10,7 @@ MCP servers each live in their own repo under
 **When you create or change a resource, update its catalog entry and its row
 in the Inventory tables in [`README.md`](README.md).** The catalog is the single
 source of truth for everything the agents load: MCP servers (custom *and*
-third-party), skills, skill packs, plugins, hooks, instructions, and pi packages; the README
+third-party), skills, skill packs, plugins, hooks and instructions; the README
 Inventory (one table per kind) is the human index. No catalog entry, no
 resource.
 
@@ -26,7 +26,7 @@ Tag resources that shouldn't reach every machine: `tags = ["work"]` (work
 accounts), `["macos"]` (macOS-only apps or tools), `["personal"]` (personal
 accounts and data). Each machine picks what it gets with a `[profile]` in its
 untracked `catalog/local.toml` (see README "Per-machine profiles"). No profile =
-sync everything. The Mac's profile syncs to Claude Code, Claude Desktop and pi,
+sync everything. The Mac's profile syncs to Claude Code and Claude Desktop,
 and skips `personal`. With
 `clients = "auto"`, a client counts as present when the parent directory of any
 of its configured paths exists, so Claude Code always matches (the parent of
@@ -42,40 +42,6 @@ the current HEAD; `manager = "manual"` marks a binary or app updated by hand.
 Also keep the server repo's own `README.md` (the deep docs) and
 `pyproject.toml` `description` in sync: `README.md` at the root is the summary,
 the server README is the detail.
-
-## The per-kind switch
-
-The engine syncs ten kinds, listed once in
-[`bin/agentsync/kinds.py`](bin/agentsync/kinds.py): `mcp`, `skills`,
-`skillpacks`, `plugins` (plugin files linked into a folder), `marketplace`
-(Claude Code plugins), `hooks`, `instructions`, `packages`, `serve` (the
-LaunchAgents of served servers) and `update` (all of `agent-update`). Every
-kind is on unless a machine's untracked `catalog/local.toml` turns it off:
-
-```toml
-[kinds]
-skills = false
-```
-
-With a kind off the engine neither writes nor removes anything of that kind:
-
-- `make sync` skips the kind's block in every client, and so its retirement
-  pass. `serve = false` leaves every `local.mcp.*` LaunchAgent as it is.
-- The unmanaged report leaves the kind out. A skills folder is only reported
-  while `skills` and `skillpacks` are both on, because the report needs both to
-  tell a catalog link from a pack copy.
-- `update = false` makes `agent-update` check and apply nothing.
-  `skillpacks = false` keeps skill packs out of it. Its re-sync runs
-  `agent-sync`, which reads the same switch.
-- Each skipped block prints one line, `[<client>] <kind>: off in
-  catalog/local.toml [kinds]; ...`, so a kind that is off never reads as
-  "no changes".
-
-An unknown kind name, or a value that is not `true` or `false`, stops the run
-with an error. The catalog is still loaded and checked for a kind that is off,
-and a served server still renders as a URL for Claude Code while `serve` is off:
-the switch stops the engine acting, it does not change what the catalog says.
-When adding a kind, add it to `KINDS` and gate it where it is synced.
 
 ## Repo conventions
 
@@ -106,13 +72,12 @@ When adding a kind, add it to `KINDS` and gate it where it is synced.
 ## Inventory
 
 The resource list lives in one place: the Inventory tables in
-[`README.md`](README.md) (MCP servers, skills, hooks, plugins, instructions,
-pi packages). Tool-level detail lives in each server repo's `README.md`. Don't
+[`README.md`](README.md) (MCP servers, skills, hooks, plugins and instructions). Tool-level detail lives in each server repo's `README.md`. Don't
 copy either here.
 
-## Skills, skill packs, plugins, hooks, instructions & packages
+## Skills, skill packs, plugins, hooks, instructions
 
-Alongside servers, the catalog owns six more kinds:
+Alongside servers, the catalog owns five more kinds:
 
 - **Skills**: `catalog/skills/<name>.toml` (definition) plus
   `catalog/skills/<name>/SKILL.md` (content), symlinked into each listed client's
@@ -137,17 +102,10 @@ Alongside servers, the catalog owns six more kinds:
   outside it survive. Instructions are deliberately per-client: each tool's
   vocabulary and agent names differ.
 
-- **Packages** (pi only): `catalog/packages/<name>.toml` with a `source`
-  (`npm:` / `git:` / local path) and optional resource filters, merged into
-  `~/.pi/agent/settings.json` → `packages`. Add packages here, not with
-  `pi install`; sync runs `pi update --extensions` to download them.
-
 The `python-clean` gate is the worked example: two Claude Code hooks over
 `bin/clean-python`.
 
-`make agent-check` also lists items installed outside the catalog. Give each one a
-catalog entry, retire it, or allow it with a reason in `catalog/external.toml`
-(README "Unmanaged items"). A server for a few projects only is added to them in
+A server for a few projects only is added to them in
 T3 Code, not to the catalog (README "Project-only servers").
 
 `catalog/clients.toml` declares a `[<client>.<kind>]` block for each kind a
@@ -167,7 +125,7 @@ source. To add one, create the repo, add a
 `{"source": "github", "repo": "msetsma/<repo>"}` entry to
 `mods/.claude-plugin/marketplace.json`, then add a catalog plugin entry with
 `plugin = "<name>@msetsma-mods"` and a `[marketplace]` block of
-`source = "directory"`, `path = "${AGENT_HOME}/mods"`, and `make sync`. To work
+`source = "directory"`, `path = "${AGENT_HOME}/mods"`, and `mise run sync`. To work
 on a mod, clone it and run `claude --plugin-dir <clone>`. Details in
 [`mods/README.md`](mods/README.md).
 
@@ -176,8 +134,7 @@ on a mod, clone it and run `claude --plugin-dir <clone>`. Details in
 > The snippets below are a fallback for a machine without this repo; prefer the
 > catalog.
 
-Configured clients: **Claude Code**, **Claude Desktop**, **Codex** (MCP), plus
-**pi** (packages only).
+Configured clients: **Claude Code**, **Claude Desktop**, **Codex** (MCP).
 
 Always use an **absolute path to `uv`** (the mise shim) in GUI apps;
 they don't inherit your shell `PATH`. Replace the command/args with the new
@@ -199,11 +156,11 @@ Launch commands:
 /Users/msetsma/.local/bin/entra-mcp
 ```
 
-Each path is a clone of the server's repo; `make agent-update` creates it.
+Each path is a clone of the server's repo; `mise run update` creates it.
 
 `entra-mcp` also ships a daily-use `entra` CLI, so it's an editable uv tool
 install. The `build` step in `catalog/mcp/entra-mcp.toml` owns it, and
-`make agent-update` runs it after each clone or pull:
+`mise run update` runs it after each clone or pull:
 
 ```sh
 uv tool install --managed-python --reinstall --editable . --with fastmcp   # in vendor/entra-mcp; provides `entra` and `entra-mcp`

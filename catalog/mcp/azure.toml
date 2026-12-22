@@ -15,7 +15,7 @@ args    = ["-y", "{{package}}", "server", "start"]
 AZURE_TOKEN_CREDENTIALS = "AzureCliCredential"
 
 # Floats at the npm `latest` dist-tag - no version to bump by hand.
-# `make agent-outdated` reports what upstream is today.
+# `mise run outdated` reports what upstream is today.
 [package]
 manager = "npm"
 name    = "@azure/mcp"

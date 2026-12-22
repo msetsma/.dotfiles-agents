@@ -1,16 +1,14 @@
-"""Equivalence and handover tests for the instructions replacement."""
+"""Output and repeat sync tests for the instructions replacement."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import config_sync
 import pytest
-from agentsync import common
-from agentsync.catalog import load_catalogs, load_retired
-from agentsync.instructions import sync_instructions as old_sync_instructions
 
 
 @dataclass(frozen=True)
@@ -45,19 +43,6 @@ def _write_catalog(
     (cat / 'retired.toml').write_text(f'instructions = [{retired_toml}]\n', encoding='utf-8')
     (cat / 'local.toml').write_text(local, encoding='utf-8')
     return cat
-
-
-def _run_old(monkeypatch: pytest.MonkeyPatch, cat: Path) -> bool:
-    monkeypatch.setattr(common, 'CATALOG', cat)
-    monkeypatch.setattr(common.CONFIG, 'dry_run', False)
-    local = common.load_local()
-    ctx = common.build_context(local)
-    cats = load_catalogs(ctx, local, local.get('profile', {}))
-    clients = common.load_toml(cat / 'clients.toml')
-    retired = load_retired(cat / 'retired.toml', ctx)
-    return old_sync_instructions(
-        'claude-code', clients['claude-code']['instructions'], cats['instructions'], retired['instructions']
-    )
 
 
 def _run_new(root: Path, cat: Path, *, dry_run: bool = False) -> bool:
@@ -140,39 +125,30 @@ def _norm(path: Path) -> str | None:
     ],
     ids=lambda c: c.name,
 )
-def test_instructions_equivalence_with_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: Case) -> None:
-    old_root = tmp_path / f'{case.name}-old'
+def test_instructions_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: Case) -> None:
     new_root = tmp_path / f'{case.name}-new'
-    old_cat = _write_catalog(old_root, instructions=case.items, retired=case.retired, local=case.local)
     new_cat = _write_catalog(new_root, instructions=case.items, retired=case.retired, local=case.local)
-    old_target = old_root / 'home' / 'CLAUDE.md'
     new_target = new_root / 'home' / 'CLAUDE.md'
     if case.initial is not None:
-        old_target.parent.mkdir(parents=True, exist_ok=True)
         new_target.parent.mkdir(parents=True, exist_ok=True)
-        old_target.write_text(case.initial, encoding='utf-8', newline='\n')
         new_target.write_text(case.initial, encoding='utf-8', newline='\n')
 
-    _run_old(monkeypatch, old_cat)
+    expected = json.loads(Path(__file__).with_name('instruction_outputs.json').read_text(encoding='utf-8'))
     _run_new(new_root, new_cat)
 
-    assert _norm(new_target) == _norm(old_target)
+    assert _norm(new_target) == expected[case.name]
     # Second apply changes nothing.
     assert _run_new(new_root, new_cat) is False
-    assert _norm(new_target) == _norm(old_target)
+    assert _norm(new_target) == expected[case.name]
 
 
-def test_instructions_handover_and_engine_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_instructions_fresh_install_and_repeat(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cat = _write_catalog(
         tmp_path, instructions={'a': (['claude-code'], 'Rule A\n', [])}, local='[kinds]\ninstructions = true\n'
     )
     target = tmp_path / 'home' / 'CLAUDE.md'
-    # With engine kind on, new tool writes nothing.
-    assert _run_new(tmp_path, cat) is False
-    assert not target.exists()
-
-    # Engine writes the file; handing over adopts it with zero changes.
-    assert _run_old(monkeypatch, cat) is True
+    (cat / 'local.toml').unlink()
+    assert _run_new(tmp_path, cat)
     before = _norm(target)
     (cat / 'local.toml').write_text('[kinds]\ninstructions = false\n', encoding='utf-8')
     assert _run_new(tmp_path, cat, dry_run=True) is False

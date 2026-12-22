@@ -1,10 +1,4 @@
-"""The catalog as one machine sees it: its files, ``local.toml`` and the profile.
-
-Reads what the old engine reads (``catalog/<kind>/*.toml``, ``clients.toml``,
-``retired.toml`` and the untracked ``local.toml`` with its ``[profile]``,
-``[clients]``, ``[<kind>.<name>]`` and ``[kinds]`` tables) and imports nothing
-from the engine, so it stays when the engine goes.
-"""
+"""The catalog as one machine sees it: its files, ``local.toml`` and the profile."""
 
 from __future__ import annotations
 
@@ -54,12 +48,16 @@ class Source:
 
     def items(self, kind: str) -> list[dict[str, Any]]:
         """Every ``catalog/<kind>/*.toml`` with its ``local.toml [<kind>.<name>]`` override merged in."""
+        return [item for _, item in self.entries(kind)]
+
+    def entries(self, kind: str) -> list[tuple[Path, dict[str, Any]]]:
+        """Keep the source path for package pin updates."""
         folder = self.root / kind
         raws = [(path, read_toml(path)) for path in sorted(folder.glob('*.toml'))]
         missing = [path.name for path, raw in raws if 'name' not in raw]
         if missing:
             raise CatalogError(f'{folder}: no name in {", ".join(missing)}')
-        return [merged(raw, self.local.get(kind, {}).get(raw['name'], {})) for _, raw in raws]
+        return [(path, merged(raw, self.local.get(kind, {}).get(raw['name'], {}))) for path, raw in raws]
 
     def wants(self, item: Mapping[str, Any]) -> bool:
         """False when the profile leaves ``item`` out by name or by tag."""
@@ -80,13 +78,6 @@ class Source:
             for kind in names
             if kind in self.clients[client]
         )
-
-    def engine_owns(self, kinds: Iterable[str]) -> frozenset[str]:
-        """The kinds the old engine still manages: every one ``[kinds]`` does not turn off."""
-        table = self.local.get('kinds', {})
-        if not isinstance(table, Mapping):
-            raise CatalogError('catalog/local.toml [kinds] must be a table')
-        return frozenset(kind for kind in kinds if table.get(kind, True) is not False)
 
     def unsupported(self, kind: str, block: str, items: Iterable[Mapping[str, Any]]) -> list[str]:
         """A line for each item that lists a selected client with no ``[<client>.<block>]`` table."""

@@ -1,18 +1,6 @@
 #!/usr/bin/env python3
 """config-sync - materialise client-config kinds of the agent catalog.
 
-The replacement for the client-config kinds of ``agent-sync`` (``instructions``,
-``mcp``, ``hooks``, ``marketplace``). Each kind lives in its own small module
-under ``bin/agentkit/`` and tracks what it wrote in an ownership record outside
-the client folders.
-
-A kind is acted on only once ``catalog/local.toml`` hands that kind over::
-
-    [kinds]
-    instructions = false
-
-Until then a real run skips the kind and a dry run shows what it would do.
-
 Usage
 -----
   config-sync                       apply all implemented kinds
@@ -120,13 +108,8 @@ def run(places: Places, *, dry_run: bool, kinds: Sequence[str] | None = None, wi
     record = load_record(places.record)
     if record.pending:
         log.info('config-sync: the last run was interrupted; finishing it')
-    held = source.engine_owns(k for k in selected if k != 'serve' or source.platform == 'darwin')
-    for kind in sorted(held):
-        note = 'preview only' if dry_run else 'skipped'
-        log.info('%s: agent-sync still manages this kind (%s); hand it over with [kinds] %s = false', kind, note, kind)
-    active = selected if dry_run else tuple(k for k in selected if k not in held)
     dirty = False
-    for kind in active:
+    for kind in selected:
         changed, record = HANDLERS[kind](source, record, places.record, dry_run)
         dirty |= changed
     return dirty

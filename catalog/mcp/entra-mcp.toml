@@ -9,7 +9,7 @@ tags        = ["work"]
 command = "entra-mcp"
 args    = []
 
-# Source lives in its own repo; `make agent-update` clones it into vendor/.
+# Source lives in its own repo; `mise run update` clones it into vendor/.
 [package]
 manager = "git"
 repo    = "msetsma/entra-mcp"

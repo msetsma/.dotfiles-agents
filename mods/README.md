@@ -26,12 +26,12 @@ sets `order = 0`, and sync puts plugins with an `order` first, lowest first.
 The mod repos are private, and plain `git@github.com` SSH here logs in as the
 work account (`~/.gitconfig-personal` only applies inside an existing clone).
 Claude Code clones each mod into its plugin cache on install and on each
-update, so run sync with the personal key. `make sync` registers the
+update, so run sync with the personal key. `mise run sync` registers the
 marketplace, then installs and enables every mod in the catalog:
 
 ```sh
 export GIT_SSH_COMMAND="ssh -F /dev/null -i ~/.ssh/id_ed25519_personal -o IdentitiesOnly=yes -o HostName=ssh.github.com -p 443"
-make sync
+mise run sync
 ```
 
 Fallback, for pulling a pushed change into a mod that is already installed, or
@@ -79,7 +79,7 @@ A mod repo has this shape:
    path   = "${AGENT_HOME}/mods"
    ```
 
-5. `make sync` (with the personal-key `GIT_SSH_COMMAND` above) registers the
+5. `mise run sync` (with the personal-key `GIT_SSH_COMMAND` above) registers the
    marketplace and installs and enables the mod. If the install fails because
    the marketplace listing is stale, run
    `claude plugin marketplace update msetsma-mods` and sync again.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # _chain <hook-name> [args...] - run the repository's own hook of that name.
 #
-# githooks/ is installed as the global core.hooksPath (`make githooks`), which
+# githooks/ is installed as the global core.hooksPath (`mise run githooks`), which
 # makes git ignore each repository's .git/hooks. Every hook file here forwards
 # to this script so hooks that tools install there (pre-commit, git-lfs, ...)
 # keep running. A repository that sets its own core.hooksPath overrides the
