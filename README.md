@@ -268,6 +268,7 @@ Short command names like `uv`, `npx` and `entra-mcp` are looked up in
 |---|---|---|---|
 | `github-glowup` | Claude Code | | **Needs work.** Reviews a GitHub repo and suggests or makes small improvements: README layout, badges, `.github/` files and automation, repo settings, signed commits |
 | `watch-capture` | Claude Code | `personal` | Adds or updates a watch in my Obsidian watch collection: exact model number, specs with sources, dated prices, a clean image, and links to brand and movement notes |
+| `mitch-mode` | Claude Code | | My working style for T3 Code rounds: parallel worker threads, independent reviewers, status icons in thread titles, plain reports. Type `/mitch-mode`. Needs the `pstack-t3` pack |
 | `python-review` | Claude Code | | Checklist for the Python choices the gate can't check: avoid mutation, prefer composition, use records instead of passing many values around, compare output before and after a refactor, check for dead code before deleting |
 | `t3-project-icons` | Claude Code | | Makes small square icons for T3 Code projects on this and linked machines. Asks about repos, style, model and previews, and can add the icon to `README.md` |
 

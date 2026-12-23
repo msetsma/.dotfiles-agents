@@ -1,0 +1,3 @@
+name        = "mitch-mode"
+description = "Mitch's working style: parallel worker threads with independent review, plain reports with numbers, lean single-home docs, and doing the work instead of handing it back. Builds on the pstack-t3 skill pack."
+clients     = ["claude-code"]
