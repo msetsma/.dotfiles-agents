@@ -19,6 +19,16 @@ The user usually opens with the bare command. Check live state, propose the lane
 - **Ask** only about product choices, spending money, scope growth, or something you cannot undo.
 - **Base:** the remote's default branch. Look it up, since it is not always `main`.
 
+### Name the round and its group
+
+As soon as the user picks the lanes, and before you launch any:
+
+1. Pick a short round name that says what the work is, such as `Save guard & Git follow-ups`. Rename your own thread to `🧙 Dec 21 <round name>`.
+2. Make a new group with `t3_thread_group`: a new UUID, the name `Dec 21 <round name>`, and a Lucide icon and color that fit the work and that no other group uses. Every round gets its own group. If your thread is already in one from earlier work, `ungroup` it first. Never rename or reuse the old group.
+3. Add every worker and reviewer right after you launch it, with the exact same id, name and icon.
+
+If the round's focus changes, rename your thread and the group together. A group's name is stored on each thread, so apply it to every member.
+
 ## Orchestrate and review
 
 - Split independent work into narrow lanes. Run each lane as its own T3 thread (`t3_thread_launch`) in a worktree from the base, all started before you wait on any.
@@ -33,6 +43,23 @@ The user usually opens with the bare command. Check live state, propose the lane
 - Pass the user's standing rules to every worker and reviewer in the brief. They do not inherit them.
 - Tests must never touch the user's real data, installed app, backups or repository. Put this in every brief.
 
+### Clean pass
+
+Every lane does this after the code works and before it opens the PR. It replaces `/deslop`, which is not installed. Put this section in every worker's and reviewer's brief.
+
+**Worker, 🧼:** read the whole diff against the base as a stranger would, then:
+
+1. **Cut bloat.** Remove dead code, unused options, one-caller wrappers, guards for states that cannot happen, copies of something the codebase already has, comments that repeat the code, and tests that prove nothing new. Search for an existing helper before you keep a new one. Every new file, dependency, setting and abstraction needs a reason you can say in one line.
+2. **Follow the project.** Match its `AGENTS.md` or `CLAUDE.md`, its linters and the style of the code around the change. For Python, use the `python-review` skill.
+3. **Fix the docs.** Search the docs for every name, command, setting and behavior you changed. Fix the ones that belong to your code. List shared docs that are now wrong, with the file and line, for the coordinator.
+4. **Test again**, because the cleanup changed the code. Stay inside your own diff. Report older mess in one line instead of fixing it.
+
+Put the result in the PR body: lines added and removed, what you cut, and which docs changed or "no docs affected" with what you searched for.
+
+**Reviewer:** after looking for bugs, check the same three things and try to name code that could be deleted with nothing lost. List these apart from the bugs. A wrong doc, a broken project rule or a clear duplicate must be fixed before merge. The rest are nits. The three-review limit counts only bugs.
+
+**Coordinator, before the round ends:** update the shared docs from the lanes' lists, then read the round's whole diff once for bloat that no single lane could see, such as two lanes adding the same helper. A code fix from this goes to a worker. Report the round's total lines added and removed.
+
 ### Keep it moving
 
 Finished work must not sit. The next step starts in the turn you learn of it.
@@ -45,15 +72,26 @@ Finished work must not sit. The next step starts in the turn you learn of it.
 
 ### Clean up as you go
 
-- When a lane merges or closes, settle its worker and reviewer threads in the same turn. Then remove their worktrees and delete the merged branches, local and remote. No permission needed.
+- Settle a reviewer thread in the same turn you act on its verdict, passed or not, before the lane merges. Settling hides it from the sidebar and keeps it readable. The lane's title carries the result, and your report links the review. The sidebar then shows only you, the open lanes and the reviews still running, with at most one review per lane.
+- When a lane merges or closes, settle its worker thread in the same turn. Then remove the lane's worker and reviewer worktrees and delete the merged branches, local and remote. No permission needed.
 - Only remove what this round made, is merged or closed, has no uncommitted or unpushed work, and is not in use. Copy out test records and logs worth keeping first. Never force. List what you held back and why.
 - A round is not done until its threads are settled and its worktrees are gone.
 
 ### Thread titles
 
-A title is icons, then a short name. Rename when a state changes: swap the icons, keep the rest. Group a round's threads. The status table uses the same icons, with no legend.
+A title is icons, then a short name. The status table uses the same icons, with no legend.
 
-**Lane:** a stage icon, plus an outcome icon once something has run. `🛠️ Lane A: login timeout`, then `🧪😎 Lane A: …`, then `✅🤌 Lane A: …`.
+Each thread keeps its own title true, because the coordinator is asleep between wake-ups. Rename with `t3_thread_update` as the first action of the new state, not at the end of the turn. Change only the icons. Keep state words such as "in review" out of the name, since they go stale too.
+
+| Who | Sets |
+|---|---|
+| Worker, on itself | 📝 🛠️ 🧪 💸 🧼 📬 🔁 ⛔, and the outcomes 😎 🫤 🤮 🤷 🧟 |
+| Reviewer, on itself | its own icon |
+| Coordinator | its own title, and on lanes 👀 👍 🚦 🧑‍⚖️ 🙋 ✅ 🧹 🪦, and the outcomes 🤌 🫡 |
+
+Put the worker's or reviewer's rows, with what each icon means, in its brief. On every wake-up and scheduled check, the coordinator compares each title with the thread's real state, fixes the wrong ones, and settles any finished review it already acted on.
+
+**Lane:** a stage icon, plus an outcome icon once something has run. `🛠️ Lane A: login timeout`, then `🧪😎 Lane A: …`, `👍🤌 Lane A: …`, and `✅🤌 Lane A: …`.
 
 | Stage | | Outcome | |
 |---|---|---|---|
@@ -61,20 +99,22 @@ A title is icons, then a short name. Rename when a state changes: swap the icons
 | 🛠️ | coding | 😎 | working, worker's numbers only |
 | 🧪 | testing at no cost | 🫤 | partly working |
 | 💸 | paid run in flight | 🤮 | not working |
-| 📬 | PR open | 🤷 | ran, cannot be judged yet |
-| 👀 | under review | 🫡 | working, open risk recorded |
-| 🔁 | fixing review findings | 🧟 | failed before, trying again |
-| 🚦 | waiting on CI | | |
+| 🧼 | clean pass before the PR | 🤷 | ran, cannot be judged yet |
+| 📬 | PR open, no reviewer yet | 🫡 | working, open risk recorded |
+| 👀 | under review | 🧟 | failed before, trying again |
+| 🔁 | fixing review findings | | |
+| 👍 | passed review, not merged yet | | |
+| 🚦 | passed review, waiting on CI | | |
 | 🧑‍⚖️ | coordinator's decision pending | | |
 | 🙋 | waiting on the user | | |
 | ⛔ | blocked on something else | | |
-| ✅ | merged | | |
+| ✅ | merged, or finished if it has no PR | | |
 | 🧹 | merged, cleanup left | | |
 | 🪦 | closed unmerged | | |
 
-No outcome while 📝 or 🛠️. A lane that falls back to 🙋, ⛔ or 🧑‍⚖️ keeps its last outcome.
+✅ on a lane with a PR means it is merged, never only reviewed. No outcome while 📝 or 🛠️. 🤌 needs an independent reviewer. The coordinator's own check leaves it at 😎. When a review finds blockers, the worker goes to 🔁🫤. When it passes with small fixes left, the worker goes to 🔁🤌. A lane that falls back to 🙋, ⛔ or 🧑‍⚖️ keeps its last outcome.
 
-**Reviewer:** `👀 Review: Lane A`, then `✅` once findings are in.
+**Reviewer:** `👀 Review: Lane A`, then `👍` if it passed, `🔁` if it found something to fix, or `🪦` if it died before a verdict. A reviewer never uses ✅, because passing is not merging. A second review is a new thread, `👀 Review 2: Lane A`.
 
 **Coordinator:** `🧙 Dec 21 <round name>`. Only this title has a date, the round's start, placed first because the sidebar cuts titles off at the end. No state icon while the round runs normally. Otherwise add the first that applies, straight after the wizard, as in `🧙🙋 Dec 21 …`:
 
