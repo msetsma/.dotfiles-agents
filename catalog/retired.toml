@@ -7,6 +7,7 @@
 #
 #   mcp           MCP server names
 #   skills        skill names (symlinks are removed)
+#   rules         rule set names (symlinks are removed)
 #   plugins       plugin names (symlinks are removed; marketplace plugins are
 #                 disabled and uninstalled, orphaned marketplaces removed)
 #   instructions  instruction overlay names (removed from the managed block)

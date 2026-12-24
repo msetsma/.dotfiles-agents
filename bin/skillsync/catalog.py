@@ -1,12 +1,13 @@
-"""What this machine wants: the skills and packs of the catalog, per client folder.
+"""What this machine wants: the skills, rules and packs of the catalog, per client folder.
 
 ``agentkit.source`` reads the catalog files and ``catalog/local.toml``; this turns
-the two kinds skill-sync places into records.
+the kinds skill-sync places into records.
 """
 
 from __future__ import annotations
 
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -15,15 +16,17 @@ from agentkit.source import Block, Source, load_source
 from .errors import CatalogError
 
 
-__all__ = ['KINDS', 'Catalog', 'Pack', 'Skill', 'load_catalog']
+__all__ = ['KINDS', 'LINKED', 'Catalog', 'Linked', 'Pack', 'load_catalog']
 
-KINDS = ('skills', 'skillpacks')
 SKILL_FILE = 'SKILL.md'
+# Kind -> the files its folder must hold at least one of.
+LINKED = {'skills': SKILL_FILE, 'rules': '*.md'}
+KINDS = (*LINKED, 'skillpacks')
 
 
 @dataclass(frozen=True)
-class Skill:
-    """One catalog skill: a folder holding SKILL.md, linked into its clients."""
+class Linked:
+    """One catalog skill or rule set: a folder linked whole into its clients."""
 
     name: str
     source: Path
@@ -44,26 +47,26 @@ class Pack:
 class Catalog:
     """Everything one run needs, already filtered by the machine's profile."""
 
-    skills_root: Path
+    root: Path
     blocks: tuple[Block, ...]
-    skills: tuple[Skill, ...]
+    linked: Mapping[str, tuple[Linked, ...]]
     packs: tuple[Pack, ...]
 
-    def skills_for(self, client: str) -> tuple[Skill, ...]:
-        return tuple(s for s in self.skills if client in s.clients)
+    def linked_for(self, kind: str, client: str) -> tuple[Linked, ...]:
+        return tuple(item for item in self.linked[kind] if client in item.clients)
 
     def packs_for(self, client: str) -> tuple[Pack, ...]:
         return tuple(p for p in self.packs if client in p.clients)
 
 
-def _skills(source: Source, dropped: frozenset[str]) -> tuple[Skill, ...]:
-    root = source.root / 'skills'
-    items = source.items('skills')
+def _linked(source: Source, kind: str) -> tuple[Linked, ...]:
+    root, dropped = source.root / kind, frozenset(source.retired(kind))
+    items = source.items(kind)
     for item in items:
-        if not (root / item['name'] / SKILL_FILE).is_file():
-            raise CatalogError(f'skill {item["name"]}: missing {root / item["name"] / SKILL_FILE}')
+        if not any((root / item['name']).glob(LINKED[kind])):
+            raise CatalogError(f'{kind} {item["name"]}: missing {root / item["name"] / LINKED[kind]}')
     keep = [i for i in items if source.wants(i) and i['name'] not in dropped]
-    return tuple(Skill(i['name'], root / i['name'], frozenset(i.get('clients', []))) for i in keep)
+    return tuple(Linked(i['name'], root / i['name'], frozenset(i.get('clients', []))) for i in keep)
 
 
 def _packs(source: Source) -> tuple[Pack, ...]:
@@ -78,8 +81,8 @@ def load_catalog(catalog: Path) -> Catalog:
     """The catalog under ``catalog``, filtered by its ``local.toml``."""
     source = load_source(catalog, sys.platform)
     return Catalog(
-        skills_root=catalog / 'skills',
+        root=catalog,
         blocks=source.blocks(KINDS),
-        skills=_skills(source, frozenset(source.retired('skills'))),
+        linked={kind: _linked(source, kind) for kind in LINKED},
         packs=_packs(source),
     )

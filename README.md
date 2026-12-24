@@ -1,11 +1,11 @@
 <p><img src="docs/icon.png" alt="Dotfiles Agents icon" width="96" /></p>
 
-# Agent configs: MCP servers, skills, plugins, hooks, instructions
+# Agent configs: MCP servers, skills, rules, plugins, hooks, instructions
 
 [![License: Apache-2.0](https://img.shields.io/github/license/msetsma/.dotfiles-agents?style=flat-square)](https://github.com/msetsma/.dotfiles-agents/blob/main/LICENSE) [![Last commit](https://img.shields.io/github/last-commit/msetsma/.dotfiles-agents?style=flat-square)](https://github.com/msetsma/.dotfiles-agents/commits/main)
 
 This repo sets up my coding agents from one place. Each MCP server, skill,
-plugin, hook, and instruction is written down once in
+rule set, plugin, hook, and instruction is written down once in
 [`catalog/`](catalog/). One command copies all of it into every agent.
 
 ---
@@ -46,6 +46,7 @@ exists, so the first `mise run update` needs the personal key in
 ├── catalog/                # the one place every resource is defined
 │   ├── mcp/*.toml          # MCP servers (mine and third-party)
 │   ├── skills/<name>.toml  # skills (text in <name>/SKILL.md)
+│   ├── rules/<name>.toml   # rule sets (Markdown files in <name>/)
 │   ├── skillpacks/*.toml   # whole repos of skills, copied from a cached git clone
 │   ├── plugins/<name>.toml # Claude Code plugins
 │   ├── hooks/<name>.toml   # Claude Code and Codex hooks
@@ -56,7 +57,7 @@ exists, so the first `mise run update` needs the personal key in
 │   ├── local.toml          # this machine's settings and secrets (not in git)
 │   └── retired.toml        # resources sync removes from every agent
 ├── bin/
-│   ├── skill_sync.py       # skills and skill packs (over bin/skillsync/ and bin/agentkit/)
+│   ├── skill_sync.py       # skills, rules and skill packs (over bin/skillsync/ and bin/agentkit/)
 │   ├── config_sync.py      # serve, instructions, mcp, hooks and marketplace plugins
 │   ├── agentkit/           # shared catalog, context, atomic I/O, ownership record and per-kind modules
 │   ├── agent_update.py     # npm, uv, git vendor repos and databricks updates
@@ -82,7 +83,7 @@ flowchart LR
   CS -- merge --> M[MCP, hooks & plugins in shared client configs]
   CS -- block --> I[global AGENTS.md / CLAUDE.md]
   CS -- launchd --> L[macOS LaunchAgents for served servers]
-  SS -- symlink / copy --> P[skills/ folders]
+  SS -- symlink / copy --> P[skills/ and rules/ folders]
 ```
 
 `mise run sync` runs two small Python tools (`bin/skill_sync.py` and
@@ -94,7 +95,7 @@ entries are cleaned up without touching hand-made entries:
 | Way         | Used for           | What it does                                                       |
 |-------------|--------------------|--------------------------------------------------------------------|
 | **merge**   | MCP servers, hooks, Claude Code plugins | Rewrites only the entries owned by the catalog. Hand-made entries and Codex `tools` approvals stay untouched. |
-| **symlink** | skills             | Links each catalog skill into the agent's folder.                  |
+| **symlink** | skills, rules      | Links each catalog skill or rule set into the agent's folder.      |
 | **copy**    | skill packs        | Clones each pack once into the state cache and copies its skills into each client (Antigravity skips linked skills). |
 | **block**   | instructions       | Replaces one marked section of the agent's global file.            |
 
@@ -109,6 +110,7 @@ comments in it, and never logs rendered entries or tokens.
 |----------------|--------------|-------------------------------------------------------------------|----------|
 | Claude Code    | mcp          | `~/.claude.json` → `mcpServers`                                   | merge    |
 | Claude Code    | skills       | `~/.claude/skills/`                                               | symlink  |
+| Claude Code    | rules        | `~/.claude/rules/`                                                | symlink  |
 | Claude Code    | skill packs  | `~/.claude/skills/`                                               | install  |
 | Claude Code    | plugins      | `~/.claude/settings.json` → `enabledPlugins` + `extraKnownMarketplaces` + `pluginConfigs` | merge    |
 | Claude Code    | hooks        | `~/.claude/settings.json` → `hooks`                               | merge    |
@@ -125,6 +127,7 @@ comments in it, and never logs rendered entries or tokens.
 
 ```
 catalog/skills/<name>.toml       # + <name>/SKILL.md
+catalog/rules/<name>.toml        # + <name>/*.md
 catalog/skillpacks/<name>.toml   # a GitHub repo and branch full of skills
 catalog/plugins/<name>.toml      # a [marketplace] block + plugin id
 catalog/hooks/<name>.toml        # event + matcher + command
@@ -132,6 +135,9 @@ catalog/instructions/<name>.toml # + <name>.md
 ```
 
 - **Skills** are linked one by one.
+- **Rules** are folders of Markdown that Claude Code loads by itself. A file
+  with `paths:` in its frontmatter loads only when Claude works with a matching
+  file; the others load in every session.
 - **Skill packs** name a GitHub `repo` and a branch (`ref`) that holds many
   skills. `mise run outdated` compares a temporary clone against the client
   folders. `mise run update` refreshes the cache and applies the changes.
@@ -154,11 +160,11 @@ catalog/instructions/<name>.toml # + <name>.md
 Add the name to `catalog/retired.toml`. For a hook, add its command. On every machine, sync then removes it:
 
 - MCP servers and hooks are taken out of each agent's config.
-- Skill symlinks are deleted.
+- Skill and rule symlinks are deleted.
 - Claude Code plugins are turned off and uninstalled. If no other plugin uses
   that plugin's marketplace, sync removes the marketplace too.
 
-Sync does not delete skill folders it didn't make, pi extensions or Codex
+Sync does not delete skill or rule folders it didn't make, pi extensions or Codex
 plugins. Remove those by hand.
 
 ## Unmanaged items
@@ -272,6 +278,13 @@ Short command names like `uv`, `npx` and `entra-mcp` are looked up in
 | `python-review` | Claude Code | | Checklist for the Python choices the gate can't check: avoid mutation, prefer composition, use records instead of passing many values around, compare output before and after a refactor, check for dead code before deleting |
 | `t3-project-icons` | Claude Code | | Makes small square icons for T3 Code projects on this and linked machines. Asks about repos, style, model and previews, and can add the icon to `README.md` |
 
+### Rules
+
+| Rule set | Clients | Loads | What it does |
+|---|---|---|---|
+| `common` | Claude Code | always | Coding style, Git workflow, API response format, security checks and testing for every project |
+| `python` | Claude Code | with `.py` and `.pyi` files | The Python rules the [gate](#python-gate) can't check: architecture, error handling, data modeling, testing |
+
 ### Skill packs
 
 | Pack | Source | Clients | What it does |
@@ -381,7 +394,7 @@ global `core.hooksPath` to `githooks/`. Every other hook there passes through to
 the repo's own `.git/hooks/<name>`, so tools like pre-commit and git-lfs keep
 working. A repo with its own `core.hooksPath` skips the global hooks.
 
-What no tool can check lives in the `python-review` skill.
+What no tool can check lives in the `python` rules and the `python-review` skill.
 
 ## Secrets
 
@@ -453,7 +466,7 @@ example is in `catalog/local.toml.example`.
 they end up in bash hook commands.
 
 On Windows: install uv (`irm https://astral.sh/uv/install.ps1 | iex`), turn on
-Developer Mode (for skill symlinks), and run `mise run sync`. Claude Code
+Developer Mode (for skill and rule symlinks), and run `mise run sync`. Claude Code
 runs the `python-clean` hooks through Git Bash. ruff's global config is in
 `%APPDATA%\ruff\ruff.toml` there, and `bin/clean-python` reads it too.
 
@@ -501,14 +514,16 @@ Other report messages:
    run `mise run update` to clone it.
 2. **Skill:** add `catalog/skills/<name>.toml` and
    `catalog/skills/<name>/SKILL.md`. Tag it `macos` if it needs Mac-only tools.
-3. **Skill pack:** add `catalog/skillpacks/<name>.toml` (`repo`, `ref`,
+3. **Rule set:** add `catalog/rules/<name>.toml` and Markdown files in
+   `catalog/rules/<name>/`.
+4. **Skill pack:** add `catalog/skillpacks/<name>.toml` (`repo`, `ref`,
    `clients`). Don't run `npx skills add` yourself.
-4. **Hook:** add `catalog/hooks/<name>.toml`.
-5. **Plugin:** add `catalog/plugins/<name>.toml` with `plugin` and a
+5. **Hook:** add `catalog/hooks/<name>.toml`.
+6. **Plugin:** add `catalog/plugins/<name>.toml` with `plugin` and a
    `[marketplace]` block for Claude Code.
-6. **Instruction:** add `catalog/instructions/<name>.toml` and `<name>.md`.
-7. **Removing something:** remove it from the catalog (or add it to
+7. **Instruction:** add `catalog/instructions/<name>.toml` and `<name>.md`.
+8. **Removing something:** remove it from the catalog (or add it to
    `catalog/retired.toml` so other machines scrub it too).
-8. Run `mise run check`, then `mise run sync`.
-9. Add or update its row in the [Inventory](#inventory). Every server, skill,
-    skill pack, plugin, hook, and instruction has one.
+9. Run `mise run check`, then `mise run sync`.
+10. Add or update its row in the [Inventory](#inventory). Every server, skill,
+    rule set, skill pack, plugin, hook, and instruction has one.

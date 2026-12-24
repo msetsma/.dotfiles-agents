@@ -10,7 +10,7 @@ MCP servers each live in their own repo under
 **When you create or change a resource, update its catalog entry and its row
 in the Inventory tables in [`README.md`](README.md).** The catalog is the single
 source of truth for everything the agents load: MCP servers (custom *and*
-third-party), skills, skill packs, plugins, hooks and instructions; the README
+third-party), skills, rules, skill packs, plugins, hooks and instructions; the README
 Inventory (one table per kind) is the human index. No catalog entry, no
 resource.
 
@@ -72,16 +72,20 @@ the server README is the detail.
 ## Inventory
 
 The resource list lives in one place: the Inventory tables in
-[`README.md`](README.md) (MCP servers, skills, hooks, plugins and instructions). Tool-level detail lives in each server repo's `README.md`. Don't
+[`README.md`](README.md) (MCP servers, skills, rules, hooks, plugins and instructions). Tool-level detail lives in each server repo's `README.md`. Don't
 copy either here.
 
-## Skills, skill packs, plugins, hooks, instructions
+## Skills, rules, skill packs, plugins, hooks, instructions
 
-Alongside servers, the catalog owns five more kinds:
+Alongside servers, the catalog owns six more kinds:
 
 - **Skills**: `catalog/skills/<name>.toml` (definition) plus
   `catalog/skills/<name>/SKILL.md` (content), symlinked into each listed client's
   skills directory. Never hand-edit a client's skills dir; edit the catalog.
+- **Rules**: `catalog/rules/<name>.toml` (definition) plus Markdown files in
+  `catalog/rules/<name>/`, linked as a folder into `~/.claude/rules/`. Language
+  rules carry `paths:` frontmatter so they load only with matching files. Global
+  Claude Code guidance goes here, not in `~/.claude/CLAUDE.md`.
 - **Skill packs**: `catalog/skillpacks/<name>.toml` with a GitHub `repo`, a branch
   `ref` and `clients`. `mise run sync` copies each pack from a cached git clone;
   `mise run update` (or `mise run skills:update`) refreshes it. Add packs here,

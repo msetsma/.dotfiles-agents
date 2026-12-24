@@ -1,13 +1,13 @@
 # Tasks for the small Python tools that manage ~/.dotfiles-agents:
-#   - bin/skill_sync.py    (skills, skillpacks)
+#   - bin/skill_sync.py    (skills, rules, skillpacks)
 #   - bin/config_sync.py   (serve, instructions, mcp, hooks, marketplace)
 #   - bin/agent_update.py  (npm, uv, git vendor repos, databricks)
 [tasks.check]
-description = "Dry run of all sync targets (skills, skillpacks, serve, instructions, mcp, hooks, marketplace)"
+description = "Dry run of all sync targets (skills, rules, skillpacks, serve, instructions, mcp, hooks, marketplace)"
 depends = ["skills:check", "config:check"]
 
 [tasks.sync]
-description = "Apply skills and client configuration"
+description = "Apply skills, rules and client configuration"
 depends = ["skills:apply", "config:apply"]
 
 [tasks.outdated]
@@ -34,11 +34,11 @@ description = "Point global git core.hooksPath at githooks/ (Python gate on ever
 run = 'git config --global core.hooksPath "$MISE_CONFIG_ROOT/githooks"'
 
 [tasks."skills:check"]
-description = "skill-sync dry run: what would change in each client's skills folder"
+description = "skill-sync dry run: what would change in each client's skills and rules folders"
 run = "uv run --quiet --python 3.14 bin/skill_sync.py --dry-run"
 
 [tasks."skills:apply"]
-description = "skill-sync: link catalog skills and copy skill packs into each client"
+description = "skill-sync: link catalog skills and rules and copy skill packs into each client"
 run = "uv run --quiet --python 3.14 bin/skill_sync.py"
 
 [tasks."skills:update"]

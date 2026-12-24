@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""skill-sync - place catalog skills and skill packs into each client's skills folder.
+"""skill-sync - place catalog skills, rules and skill packs into each client's folders.
 
-A catalog skill is linked into each client that lists it. A pack is cloned once
-into a cache and its skills are copied into each client (Antigravity skips a
-linked skill). What it wrote is kept in an ownership record, so a skill that
+A catalog skill or rule set is linked into each client that lists it. A pack is
+cloned once into a cache and its skills are copied into each client (Antigravity
+skips a linked skill). What it wrote is kept in an ownership record, so an item that
 leaves the catalog, the profile or the pack's branch is removed, and nothing
-else in a skills folder is touched.
+else in a client's folder is touched.
 
 Usage
 -----
@@ -31,7 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from skillsync import packs, reconcile
 from agentkit.source import Block
-from skillsync.catalog import KINDS, Catalog, load_catalog
+from skillsync.catalog import KINDS, LINKED, Catalog, load_catalog
 from skillsync.errors import PackError, SkillSyncError
 from agentkit.ownership import Record, load_record, save_record
 from skillsync.reconcile import COPY, LINK, Job, Plan
@@ -80,9 +80,9 @@ def _pack_sources(catalog: Catalog, blocks: Sequence[Block], places: Places, *, 
 
 
 def _block_jobs(block: Block, catalog: Catalog, places: Places, sources: dict, record: Record) -> list[Job]:
-    if block.kind == 'skills':
-        wanted = {skill.name: skill.source for skill in catalog.skills_for(block.client)}
-        return [Job(block.client, block.kind, block.path, 'skills', LINK, wanted)]
+    if block.kind in LINKED:
+        wanted = {item.name: item.source for item in catalog.linked_for(block.kind, block.client)}
+        return [Job(block.client, block.kind, block.path, block.kind, LINK, wanted)]
     jobs = []
     for pack in catalog.packs_for(block.client):
         group = f'pack:{pack.name}'
@@ -126,10 +126,10 @@ def run(places: Places, *, dry_run: bool, update: bool = False, within: Path | N
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             scratch = Places(places.catalog, Path(tmp), places.legacy_lock, places.locate)
             live = build_jobs(catalog, frozenset(KINDS), scratch, record, update=True)
-            plans = [reconcile.plan(job, record, catalog.skills_root) for job in live]
+            plans = [reconcile.plan(job, record, catalog.root) for job in live]
     else:
         live = build_jobs(catalog, frozenset(KINDS), places, record, update=update)
-        plans = [reconcile.plan(job, record, catalog.skills_root) for job in live]
+        plans = [reconcile.plan(job, record, catalog.root) for job in live]
     reconcile.report(plans, dry_run=dry_run)
     if not dry_run:
         _apply_all(plans, record, places)
@@ -145,7 +145,7 @@ def _guarded(args: argparse.Namespace) -> tuple[str, bool]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description='Place catalog skills and skill packs into client folders.')
+    ap = argparse.ArgumentParser(description='Place catalog skills, rules and skill packs into client folders.')
     ap.add_argument('--dry-run', action='store_true', help='show changes, write nothing')
     ap.add_argument('--update', action='store_true', help="fetch each pack's branch again first")
     ap.add_argument('--within', type=Path, help='refuse to run unless every folder used is under this one')

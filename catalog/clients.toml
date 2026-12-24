@@ -11,6 +11,9 @@
 #   [<client>.skills]   agent skills
 #       path        = directory holding one folder per skill
 #
+#   [<client>.rules]    rule sets (folders of Markdown, linked whole)
+#       path        = directory holding one folder per rule set
+#
 #   [<client>.skillpacks]  skill packs, installed with the `skills` CLI
 #       path        = directory that CLI copies this agent's global skills into
 #       agent       = the CLI's name for the agent (`npx skills add --agent`)
@@ -41,6 +44,9 @@ style     = "claude-code"
 
 [claude-code.skills]
 path = "~/.claude/skills"
+
+[claude-code.rules]
+path = "~/.claude/rules"
 
 [claude-code.skillpacks]
 path  = "~/.claude/skills"

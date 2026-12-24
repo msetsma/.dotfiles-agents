@@ -1,6 +1,6 @@
 """Make one client folder hold what the catalog wants, touching only what is ours.
 
-Ours means: named in the ownership record, a link into ``catalog/skills`` (the old
+Ours means: named in the ownership record, a link into the catalog (the old
 engine's rule, which lets this adopt what the engine linked), or, the first time
 a pack meets a folder, a copy the ``skills`` CLI recorded for that pack.
 Everything else in the folder is left alone, and a wanted name that is taken by
