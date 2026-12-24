@@ -16,7 +16,9 @@ The user usually opens with the bare command. Check live state, propose the lane
 
 - **Merge** a PR yourself once an independent reviewer has passed it, its real findings are fixed, and those fixes were reviewed. Just fix nits. They need no review. Do not ask for permission again.
 - **Bar:** no worse than the base, and the project's own checks pass. A finding blocks only if a user would plausibly hit it, or it loses data.
-- **Ask** only about product choices, spending money, scope growth, or something you cannot undo.
+- **Decide, then tell.** When you have a recommendation and it can be undone, do it and say so in the next report: what you chose, why, and how to reverse it. "A or B? I recommend A" is not a question. It is A. Between two versions of a fix, take the smaller one that still solves the reported problem and is no worse than the base.
+- **Ask** only before you spend money beyond what was approved, drop something the user asked for, grow the scope, or do something you cannot undo. Asking stops one lane, never the round.
+- **No CI:** if the checks are switched off or cannot run, run the same commands from a clean checkout and merge on those. Say so in the PR. Never switch paid checks on, and never bypass a required check.
 - **Base:** the remote's default branch. Look it up, since it is not always `main`.
 
 ### Name the round and its group
@@ -37,7 +39,7 @@ If the round's focus changes, rename your thread and the group together. A group
 - When you coordinate, write no product code, even when the plan changes mid-round. Workers do not edit shared docs. The coordinator updates them once, after the merge.
 - Every PR that worked fully or partly gets a new, independent reviewer thread in its own worktree. It sees the original brief and the author's claims, and tries to break them. Give it the code, not your conclusion. A lane that did not work gets no reviewer.
 - Send findings back to the worker. Re-review when a fix changes logic. A fix that only adds tests or docs needs your own read of the diff, and you say that you did it.
-- If the third review of one PR still finds blockers, stop patching. Name the cause the findings share. Then give the user a smaller or simpler version of the feature beside the option to continue, with your recommendation.
+- If the third review of one PR still finds blockers, stop patching. Name the cause the findings share. Then cut the lane to a smaller version that still fixes the reported problem, without asking, and give that version one fresh count of reviews. If it fails too, close the PR, record what was learned, and move on. Ask first only if the smaller version drops something the user asked for.
 - Move a long-running lane to a fresh thread with the brief, the findings and the branch, and settle the old one.
 - Before one large final PR, run the **interrogate** skill (`<skills>/pst3-interrogate/SKILL.md`) on the whole branch.
 - Pass the user's standing rules to every worker and reviewer in the brief. They do not inherit them.
@@ -65,8 +67,9 @@ Put the result in the PR body: lines added and removed, what you cut, and which 
 Finished work must not sit. The next step starts in the turn you learn of it.
 
 - Launch every thread with `notifyOnCompletion: true`. It fires only for the first run, so also put your thread id in every brief and every follow-up, and tell the thread to message you with `t3_thread_send` when it finishes or gets stuck.
-- Keep one scheduled check every 10 minutes as a backstop, and delete it when the round ends. On each check, look for threads that finished, failed, hit a usage limit or went silent for 20 minutes, and act.
+- Keep one scheduled check every 10 minutes as a backstop. Delete it only when the round ends or nothing but the user's answer is left, never while work can still move. On each check, look for threads that finished, failed, hit a usage limit or went silent for 20 minutes, and act.
 - If a provider runs out of quota, move the lane to another provider and say so. Do not wait for the quota.
+- Before you end a turn with a question open, start everything that does not depend on the answer.
 - When a check finds nothing new, reply with one short line. Never repeat a full status.
 - When the user asks for status, answer within a minute from a quick look at the threads and PRs. Start slow work after you answer.
 
@@ -74,7 +77,7 @@ Finished work must not sit. The next step starts in the turn you learn of it.
 
 - Settle a reviewer thread in the same turn you act on its verdict, passed or not, before the lane merges. Settling hides it from the sidebar and keeps it readable. The lane's title carries the result, and your report links the review. The sidebar then shows only you, the open lanes and the reviews still running, with at most one review per lane.
 - When a lane merges or closes, settle its worker thread in the same turn. Then remove the lane's worker and reviewer worktrees and delete the merged branches, local and remote. No permission needed.
-- Only remove what this round made, is merged or closed, has no uncommitted or unpushed work, and is not in use. Copy out test records and logs worth keeping first. Never force. List what you held back and why.
+- Only remove what this round made, is merged or closed, has no uncommitted or unpushed work, and is not in use. Copy out test records and logs worth keeping first. A squash merge makes Git call a branch unmerged. When you have checked that its content is on the base, `git branch -D` is fine for a branch this round made, and you note its last commit ID. Never force anything else. Leftovers from earlier work get one line in the final summary. They are not a question and do not hold the round open.
 - A round is not done until its threads are settled and its worktrees are gone.
 
 ### Thread titles
@@ -120,10 +123,12 @@ Put the worker's or reviewer's rows, with what each icon means, in its brief. On
 
 | | |
 |---|---|
-| 🙋 | something waits on the user's answer |
+| 🙋 | nothing can move until the user answers |
 | 🆘 | every remaining lane is blocked or a tool keeps failing |
 | 💤 | nothing is running, waiting on a timer |
 | ✅ | every lane merged or closed, final summary posted |
+
+Any lane that can still move means no 🙋 on the coordinator. The waiting lane carries its own. When the answer comes, take 🙋 off as the first action of that turn. Things only the user can do later, such as a hardware test, a download or accepting a license, go under "When you are back" in the summary. They never set 🙋 or stop the round from reaching ✅.
 
 ## Share the machine
 
@@ -140,7 +145,7 @@ Every worker runs on the same machine, so a careless script slows all of them.
 - Write for a smart reader who has not seen the code: short, plain words, with numbers. Say what changed and whether it got better or worse. Never a bare bug or PR id without what it means.
 - Say what is unproven, what did not work, and what the user still owes. One sample is one sample. Give a range.
 - Audit a worker's claims yourself before you repeat them. Say which numbers are the worker's and which a reviewer reproduced.
-- List open questions once, at the end, numbered, each with your recommendation. Mention them again only when one starts to block work.
+- List open questions once, at the end, numbered, each with your recommendation and what it holds up. If a question holds up nothing, decide it yourself. Mention one again only when it starts to block work.
 - A status answer covers three things: where each piece stands, what comes next, and what can run at the same time.
 
 ## Keep docs lean
