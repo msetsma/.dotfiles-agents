@@ -273,6 +273,7 @@ Short command names like `uv`, `npx` and `entra-mcp` are looked up in
 | Skill | Clients | Tags | What it does |
 |---|---|---|---|
 | `github-glowup` | Claude Code | | **Needs work.** Reviews a GitHub repo and suggests or makes small improvements: README layout, badges, `.github/` files and automation, repo settings, signed commits |
+| `argus-diagnostics` | Claude Code | `personal` | Finds out why the Windows PC was slow from Argus task manager history: when CPU was heavy, which programs ran, and what the agents were doing. Asks Argus's read-only MCP server first (needs **Settings > AI access** on), then reads a copy of the history files (needs `cargo`) |
 | `watch-capture` | Claude Code | `personal` | Adds or updates a watch in my Obsidian watch collection: exact model number, specs with sources, dated prices, a clean image, and links to brand and movement notes |
 | `mitch-mode` | Claude Code | | My working style for T3 Code rounds: a visible thread for each big piece of work, subagents inside it where they help, investigators, independent reviewers, status icons in thread titles, plain reports, and a lighter path for small jobs. Type `/mitch-mode`. Needs the `pstack-t3` pack |
 | `python-review` | Claude Code | | Checklist for the Python choices the gate can't check: avoid mutation, prefer composition, use records instead of passing many values around, compare output before and after a refactor, check for dead code before deleting |

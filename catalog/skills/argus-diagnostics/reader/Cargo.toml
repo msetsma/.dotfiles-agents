@@ -1,0 +1,12 @@
+# Built by scripts/argus_history.py, which copies this folder to a cache and
+# sets the tag to the installed Argus version. argus-core is AGPL-3.0: it is
+# fetched at build time and never stored in this repo.
+[package]
+name = "argus-reader"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+argus-core = { git = "https://github.com/Ray-lea/Argus", tag = "v0.9.2" }
+serde_json = "1"

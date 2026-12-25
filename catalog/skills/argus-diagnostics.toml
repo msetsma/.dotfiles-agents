@@ -1,0 +1,4 @@
+name        = "argus-diagnostics"
+description = "Find out why the Windows PC was slow from Argus task manager history: when CPU was heavy, which programs ran, and what the coding agents were doing. Uses Argus's read-only MCP server first, then a history reader built with cargo."
+clients     = ["claude-code"]
+tags        = ["personal"]
