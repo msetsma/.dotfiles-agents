@@ -1,0 +1,28 @@
+name        = "argus"
+description = "Argus task manager (Windows): read-only live and past CPU, memory and process data. Needs Settings > AI access > Allow AI clients in Argus."
+kind        = "local"
+origin      = "external"
+clients     = ["claude-code"]
+tags        = ["personal"]
+
+[launch]
+command = 'C:\Program Files\Argus\argus.exe'
+args    = ["--mcp"]
+
+# An installed app that updates itself.
+[package]
+manager = "manual"
+name    = "Argus"
+
+# One shared copy on 127.0.0.1:8105 (scheduled task \agentkit\argus). Argus only
+# speaks stdio, so bin/mcp_share.py puts it on the port and checks the token. It
+# starts `argus.exe --mcp` on the first call and closes it after 10 idle minutes,
+# so an Argus update does not leave an old copy running.
+[serve]
+platforms = ["win32"]
+port      = 8105
+args      = ["--port", "8105", "--", 'C:\Program Files\Argus\argus.exe', "--mcp"]
+
+[serve.win32]
+cwd    = "${AGENT_HOME}"
+launch = ["${SERVE_PYTHON}", "${AGENT_HOME}/bin/mcp_share.py"]

@@ -1,0 +1,23 @@
+name        = "qmd"
+description = "Warm search models for the notes server: `qmd mcp --http`, shared by every search."
+kind        = "local"
+origin      = "external"
+# No client connects to it: the notes server does (QMD_DAEMON_URL in notes.toml).
+clients     = []
+
+# mise installs qmd (see ~/.config/mise/config.toml), so there is no [package] here.
+[launch]
+command = "qmd"
+args    = ["mcp"]
+
+# Without it every notes search starts its own qmd and reloads the models (27 s and
+# 1.8 GB each, against 1-2 s). Models unload after 5 idle minutes. qmd has no token
+# support; it binds loopback only and just reads. macOS has its own local.qmd.notes
+# LaunchAgent, made outside this repo.
+[serve]
+platforms = ["win32"]
+port      = 8181
+args      = ["--http", "--port", "8181"]
+
+[serve.win32]
+cwd = "${HOME}"

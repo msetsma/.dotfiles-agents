@@ -26,9 +26,17 @@ manager = "git"
 repo    = "msetsma/notes-mcp"
 path    = "${AGENT_HOME}/vendor/notes-mcp"
 
-# One shared copy on 127.0.0.1 (launchd agent local.mcp.notes) for Claude
-# Code; Claude Desktop keeps its own stdio copy. Writes serialize on
-# the vault's .git/notes-mcp.lock across processes and threads.
+# One shared copy on 127.0.0.1: launchd agent local.mcp.notes on macOS (Claude
+# Desktop keeps its own stdio copy there), scheduled task \agentkit\notes on
+# Windows (Claude Desktop connects through bin/mcp_bridge.py). Writes serialize
+# on the vault's .git/notes-mcp.lock across processes and threads.
 [serve]
-port = 8103
-args = ["--transport", "http", "--port", "8103"]
+platforms = ["darwin", "win32"]
+port      = 8103
+args      = ["--transport", "http", "--port", "8103"]
+
+# Started straight from the venv; sync runs `setup` before each (re)start.
+[serve.win32]
+cwd    = "${AGENT_HOME}/vendor/notes-mcp"
+launch = ["${AGENT_HOME}/vendor/notes-mcp/.venv/Scripts/python.exe", "-m", "notes_mcp.server"]
+setup  = [["uv", "sync", "--frozen", "--quiet", "--directory", "${AGENT_HOME}/vendor/notes-mcp"]]

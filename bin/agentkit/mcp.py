@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping, MutableMapping
+from collections.abc import Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+from .context import ENV_REF
 from .errors import CatalogError, SyncError
 from .files import dump_json, read_json, read_text, write_atomic
 from .ownership import Record, save_record
@@ -20,8 +21,10 @@ __all__ = ['KIND', 'ServeSpec', 'Server', 'load_servers', 'sync_mcp']
 
 KIND = 'mcp'
 SERVE_PORTS = range(8101, 8200)
-RESERVED_PORTS = {8181: 'qmd mcp --http (local.qmd.notes)'}
-HTTP_STYLES = frozenset({'claude-code'})
+# The search daemon of the notes server: a macOS LaunchAgent made outside this repo, qmd.toml on Windows.
+RESERVED_PORTS = {8181: 'qmd'}
+HTTP_STYLES = frozenset({'claude-code', 'codex'})
+SERVE_PLATFORMS = ('darwin', 'win32')
 CODEX_KEYS = ('command', 'args', 'env')
 CODEX_SELF_KEYS = frozenset({'tools'})
 
@@ -29,8 +32,20 @@ log = logging.getLogger('agentkit')
 
 
 @dataclass(frozen=True)
+class WindowsServe:
+    """The ``[serve.win32]`` part: how Windows starts a server without the mise and uv launchers."""
+
+    launch: tuple[str, ...]
+    setup: tuple[tuple[str, ...], ...]
+    cwd: str
+    python: str
+    host: str
+    bridge: str
+
+
+@dataclass(frozen=True)
 class ServeSpec:
-    """A server's ``[serve]`` configuration on macOS."""
+    """A server's ``[serve]`` configuration on a platform that serves it."""
 
     port: int
     url: str
@@ -38,6 +53,7 @@ class ServeSpec:
     headers: Mapping[str, str]
     args: tuple[str, ...] = ()
     env: Mapping[str, str] = field(default_factory=dict)
+    windows: WindowsServe | None = None
 
 
 @dataclass(frozen=True)
@@ -56,6 +72,42 @@ class Server:
     serve: ServeSpec | None = None
 
 
+def _served_here(raw: Mapping[str, Any], platform: str) -> bool:
+    """Whether ``[serve]`` applies on ``platform``. Without ``platforms`` it means macOS."""
+    if 'serve' not in raw:
+        return False
+    platforms = raw['serve'].get('platforms', ['darwin'])
+    unknown = [p for p in platforms if p not in SERVE_PLATFORMS]
+    if unknown:
+        raise CatalogError(f'{raw["name"]}: [serve] platforms {unknown} not in {list(SERVE_PLATFORMS)}')
+    return platform in platforms
+
+
+def _argv(command: Sequence[str], source: Source) -> tuple[str, ...]:
+    program, prefix = source.context.command(source.context.expand(command[0]))
+    return (program, *prefix, *(source.context.expand(arg) for arg in command[1:]))
+
+
+def _load_windows(raw: Mapping[str, Any], source: Source) -> WindowsServe:
+    name = raw['name']
+    table = raw['serve'].get('win32', {})
+    if not table.get('cwd'):
+        raise CatalogError(f'{name}: serving on Windows needs cwd under [serve.win32]')
+    context = source.context
+    python = context.vars.get('SERVE_PYTHON')
+    if not isinstance(python, str) or not python:
+        raise CatalogError(f'{name}: [serve] needs SERVE_PYTHON under [vars] in catalog/local.toml')
+    launch = table.get('launch') or [raw['launch']['command'], *raw['launch'].get('args', [])]
+    return WindowsServe(
+        launch=_argv(launch, source),
+        setup=tuple(_argv(step, source) for step in table.get('setup', [])),
+        cwd=context.expand(table['cwd']),
+        python=python,
+        host=context.expand('${AGENT_HOME}/bin/serve_host.py'),
+        bridge=context.expand('${AGENT_HOME}/bin/mcp_bridge.py'),
+    )
+
+
 def _load_serve(raw: Mapping[str, Any], env: Mapping[str, str], source: Source) -> ServeSpec:
     name = raw['name']
     serve = raw['serve']
@@ -66,18 +118,20 @@ def _load_serve(raw: Mapping[str, Any], env: Mapping[str, str], source: Source) 
         raise CatalogError(
             f'{name}: [serve] port must be an integer in {SERVE_PORTS.start}-{SERVE_PORTS.stop - 1}, got {port!r}'
         )
-    if port in RESERVED_PORTS:
+    if RESERVED_PORTS.get(port, name) != name:
         raise CatalogError(f'{name}: [serve] port {port} is taken by {RESERVED_PORTS[port]}')
     token = source.context.vars.get('MCP_SERVE_TOKEN')
     if not isinstance(token, str) or not token:
         raise CatalogError(f'{name}: [serve] needs MCP_SERVE_TOKEN under [vars] in catalog/local.toml')
     serve_args = tuple(source.context.expand(a) for a in serve.get('args', []))
-    serve_env = {
-        'HOME': str(source.context.vars['HOME']),
-        'PATH': str(source.context.vars.get('SERVE_PATH', '')),
-        **env,
-        'MCP_BEARER_TOKEN': token,
-    }
+    on_windows = source.platform == 'win32'
+    # launchd starts jobs with a near-empty environment; Task Scheduler gives them the user's.
+    base_env = (
+        {}
+        if on_windows
+        else {'HOME': str(source.context.vars['HOME']), 'PATH': str(source.context.vars.get('SERVE_PATH', ''))}
+    )
+    serve_env = {**base_env, **env, 'MCP_BEARER_TOKEN': token}
     return ServeSpec(
         port=port,
         url=f'http://127.0.0.1:{port}{serve.get("path", "/mcp")}',
@@ -85,6 +139,7 @@ def _load_serve(raw: Mapping[str, Any], env: Mapping[str, str], source: Source) 
         headers={'Authorization': f'Bearer {token}'},
         args=serve_args,
         env=serve_env,
+        windows=_load_windows(raw, source) if on_windows else None,
     )
 
 
@@ -97,7 +152,7 @@ def _build_local(raw: Mapping[str, Any], source: Source) -> Server:
         token = f'{pkg["name"]}@{pkg.get("ref") or "latest"}'
         args = [a.replace('{{package}}', token) for a in args]
     env = {k: source.context.expand(v) for k, v in raw.get('env', {}).items()}
-    serve = _load_serve(raw, env, source) if 'serve' in raw and source.platform == 'darwin' else None
+    serve = _load_serve(raw, env, source) if _served_here(raw, source.platform) else None
     return Server(
         name=raw['name'],
         kind='local',
@@ -152,7 +207,18 @@ def _render_http(url: str, headers: Mapping[str, str]) -> dict[str, Any]:
     return out
 
 
-def _render(srv: Server, cli: Mapping[str, Any], client: str) -> dict[str, Any]:
+def _render_bridge(windows: WindowsServe, job: Path) -> dict[str, Any]:
+    """Claude Desktop takes a command, never a URL: a small process that only connects."""
+    return {'command': windows.python, 'args': [windows.bridge, job.as_posix()]}
+
+
+def _render_codex(srv: Server, url: str, headers: Mapping[str, str], *, is_local: bool) -> dict[str, Any]:
+    if is_local:
+        return {'command': srv.command, 'args': list(srv.args), 'env': dict(srv.env)}
+    return {'url': url, 'http_headers': dict(headers)} if headers else {'url': url}
+
+
+def _render(srv: Server, cli: Mapping[str, Any], client: str, state: Path) -> dict[str, Any]:
     style = cli['style']
     use_http = srv.serve is not None and style in HTTP_STYLES and client in srv.serve.clients
     is_local = srv.kind == 'local' and not use_http
@@ -166,7 +232,9 @@ def _render(srv: Server, cli: Mapping[str, Any], client: str) -> dict[str, Any]:
             else _render_http(url, headers)
         )
     elif style == 'claude-desktop':
-        if is_local:
+        if srv.serve is not None and srv.serve.windows is not None and client in srv.serve.clients:
+            out = _render_bridge(srv.serve.windows, state / 'serve' / f'{srv.name}.json')
+        elif is_local:
             out = {'command': srv.command, 'args': list(srv.args)}
             env = dict(srv.env)
             if cli.get('inject_path'):
@@ -176,7 +244,7 @@ def _render(srv: Server, cli: Mapping[str, Any], client: str) -> dict[str, Any]:
         else:
             out = _render_http(url, headers)
     elif style == 'codex':
-        out = {'command': srv.command, 'args': list(srv.args), 'env': dict(srv.env)} if is_local else {'url': url}
+        out = _render_codex(srv, url, headers, is_local=is_local)
     else:
         raise CatalogError(f'[{client}] unsupported mcp style {style!r}')
 
@@ -288,7 +356,10 @@ def _sync_codex(
         table = tomlkit.table()
         doc['mcp_servers'] = table
 
-    local_desired = {n: s for n, s in desired.items() if 'command' in s}
+    # Codex sends headers as written, so an entry with an unfilled ${VAR} could not sign in.
+    local_desired = {
+        n: s for n, s in desired.items() if not ENV_REF.search(' '.join(s.get('http_headers', {}).values()))
+    }
     existing = _read_codex(table, local_desired)
     drop = (record.names(target, KIND) - set(local_desired)) | (retired - set(local_desired))
     diff = _diff_map(existing, local_desired, drop)
@@ -318,7 +389,11 @@ def sync_mcp(source: Source, record: Record, record_path: Path, *, dry_run: bool
     retired = frozenset(source.retired(KIND))
     dirty = False
     for block in source.blocks((KIND,)):
-        desired = {srv.name: _render(srv, block.table, block.client) for srv in servers if block.client in srv.clients}
+        desired = {
+            srv.name: _render(srv, block.table, block.client, record_path.parent)
+            for srv in servers
+            if block.client in srv.clients
+        }
         fmt = block.table['format']
         if fmt in ('json', 'jsonc'):
             changed, record = _sync_json(block, desired, retired, record, record_path, dry_run=dry_run)

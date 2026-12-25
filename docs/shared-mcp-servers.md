@@ -29,7 +29,8 @@ args = ["--transport", "http", "--port", "8101"]   # native only: appended to [l
 path = "/mcp"          # default "/mcp"
 ```
 
-Port range: 8101 to 8199. 8181 is taken by `qmd mcp --http` (`local.qmd.notes`), so skip it.
+Port range: 8101 to 8199. 8181 belongs to `qmd mcp --http` (`local.qmd.notes` on macOS,
+`catalog/mcp/qmd.toml` on Windows), so skip it.
 `bin/agentkit/mcp.py` validates `[serve]` and fails `mise run check` on a duplicate or
 taken port.
 
@@ -49,7 +50,8 @@ each server with `[serve]` that passes the machine profile:
   `bootout` first, then `bootstrap`. When unchanged, do nothing.
 - When `[serve]` is removed or the server is retired, `bootout` and delete the plist.
 - `mise run check` prints planned plist changes and does not touch launchd.
-- macOS only. On other platforms, skip `[serve]` and keep rendering stdio.
+- Windows uses scheduled tasks instead: see section 8. On other platforms, skip `[serve]` and keep
+  rendering stdio.
 
 ### 3. Render: point clients at the URL
 
@@ -57,10 +59,11 @@ In `bin/agentkit/mcp.py`, a served server renders the same way a `kind = "remote
 already does, with url `http://127.0.0.1:<port><path>`:
 
 - `r_claude_code`: `{'type': 'http', 'url': ...}`
-- `r_codex`: `{'url': ...}`
+- `r_codex`: `{'url': ..., 'http_headers': ...}`
 - `r_claude_desktop`: check first whether the current Claude Desktop accepts `type: http` in
   `claude_desktop_config.json`. If it does not, keep stdio for Desktop. That costs one extra
-  copy per server, which is fine.
+  copy per server, which is fine. (Checked on 2026-12-25, version 20.3715: it does not. "MCP servers
+  in claude_desktop_config.json need a command, not a URL." It also starts each server twice.)
 
 Let `[serve] clients = [...]` limit which clients get the URL. The rest keep stdio.
 
@@ -77,7 +80,9 @@ Check each server with `--help` before choosing a mode. Do not guess flags.
 | azure | check | `@azure/mcp server start --help` for an HTTP transport. Otherwise proxy. Needs `HOME` for `AzureCliCredential`. |
 | azure-devops | check | `@azure-devops/mcp --help`. Otherwise proxy. `-a azcli` needs `HOME`. Replace `npx -y` in the plist with a pinned install so launchd restarts don't hit npm every time. |
 | databricks, apple-mail | proxy or native | Lower priority. Do these after the first batch works. |
-| browser (obscura-facade) | keep stdio | Holds one browser and a storage state per session. Sharing it means sessions fight over tabs. |
+| browser (obscura-facade) | native, Windows only | One facade; each MCP session gets its own obscura process, started on its first browser call. See section 8. macOS keeps stdio until someone tests it there. |
+| argus | stdio, wrapped by `bin/mcp_share.py`, Windows only | Port 8105. Read-only and keeps no session state, so one copy serves everyone. See section 8. |
+| context7 | remote | Hosted at `mcp.context7.com/mcp`, no account needed. The npm package only proxied to it. |
 | iMCP, github | keep as is | iMCP is a thin client of the app, github is already remote. |
 
 Native servers: in each server repo, add a `--transport {stdio,http}` and `--port` option
@@ -120,6 +125,48 @@ Do one server at a time, starting with teams-browser, then sharepoint-mcp, then 
 - Update the AGENTS.md "stdio transport" convention: stdio by default, `[serve]` for servers
   shared over localhost HTTP.
 - Update the README MCP Inventory with a column showing the port of each served server.
+
+### 8. Windows
+
+Measured on 2026-12-25, before: 4 client processes had 5 copies each of notes and browser and 3 of
+context7, 86 processes in all. The cause was `if platform == 'darwin'` around `[serve]`: Windows
+always rendered stdio, and every session starts its own stdio servers.
+
+**Scheduled task, not a service or a Run key.** A normal user can register a logon task for
+themselves without admin rights, it runs in their session (git credentials work), and
+`IgnoreNew` allows one instance. What Task Scheduler cannot do is set an environment, write a log,
+or restart a crashed program promptly, so the task runs `pythonw bin/serve_host.py <job.json>`:
+
+- It has no window, and starts the server with `CREATE_NO_WINDOW`.
+- It puts itself in a job object that Windows closes with it, so ending the task ends the server
+  and everything the server started.
+- It restarts the server after a crash (1 s, doubling to 30 s). The task also has an every-minute
+  trigger, which starts nothing while the host runs and brings the host back if it ended.
+- The job file holds the token. The task's XML does not.
+
+**Launch chain.** `[serve.win32] launch` runs the venv's Python directly. The stdio chain was
+mise shim -> mise -> uv -> exe -> python -> python for each copy. `setup` does the `uv sync` that
+`uv run` used to do, and only when sync (re)starts the server.
+
+**Browser sessions.** obscura has one page and one cookie jar per process, also in its own
+`--http` mode (tested: session A saw session B's page and cookies). So the facade keeps one obscura
+per MCP session, keyed on the session ID. MCP 2026-07-28 dropped sessions, and Claude Code prefers
+it: every request then gets a new ID. The facade answers that version with
+`UNSUPPORTED_PROTOCOL_VERSION`, and clients fall back to the handshake with a session ID. Claude
+Code does not say goodbye when it exits, so its obscura stays for up to 10 idle minutes. The saved
+login state (`state.json`) is still one file for all sessions, as it was before.
+
+**notes.** It keeps no session state, so any protocol version works. Its vault lock had three
+Windows bugs, fixed in notes-mcp: `os.kill(pid, 0)` sends Ctrl+C there instead of probing, a stale
+lock could not be renamed away, and contention raised `PermissionError`.
+
+**qmd.** Nothing served port 8181 on Windows, so each notes search ran the qmd CLI and loaded the
+models again: 27 s and 1.8 GB, against 1-2 s from a warm daemon that idles at under 100 MB.
+
+**argus.** `argus.exe --mcp` speaks only stdio and relays to the running app. `bin/mcp_share.py` serves
+it: standard library only, so no extra package to pin, and it checks the bearer token. It starts the
+relay on the first call and closes it after 10 idle minutes. Argus's relay and app must be the same
+version, so one left running across an update would stop answering.
 
 ## Expected result
 

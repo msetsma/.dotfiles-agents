@@ -1,14 +1,13 @@
 name        = "context7"
 description = "Context7: current library and framework docs on demand."
-kind        = "local"
+kind        = "remote"
 origin      = "external"
 clients     = ["claude-code", "codex"]
 
-[launch]
-command = "npx"
-args    = ["-y", "{{package}}"]
+# Hosted by Context7, no account needed. The npm package was only a local proxy
+# to the same service, and every session started its own copy of it.
+[remote]
+url = "https://mcp.context7.com/mcp"
 
 [package]
-manager = "npm"
-name    = "@upstash/context7-mcp"
-ref     = "latest"
+manager = "remote"
