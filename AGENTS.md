@@ -56,9 +56,14 @@ the server README is the detail.
   the launch commands below.)
 - **stdio transport by default.** Agents launch the process; nothing listens
   on a port. A server that many sessions should share gets a `[serve]` block
-  instead: sync runs it once as a launchd LaunchAgent (`local.mcp.<name>`) on
-  `127.0.0.1:<port>` over streamable HTTP, and Claude Code connects to the
-  URL (Claude Desktop and Codex keep stdio). The server must
+  instead: sync runs it once, as a launchd LaunchAgent (`local.mcp.<name>`) on
+  macOS or a scheduled task (`\agentkit\<name>`) on Windows, on
+  `127.0.0.1:<port>` over streamable HTTP. Claude Code and Codex connect to the
+  URL. Claude Desktop keeps stdio on macOS and connects through
+  `bin/mcp_bridge.py` on Windows. `platforms` picks where it is served, and
+  Windows needs a `[serve.win32]` table (README "Shared servers"). A server
+  with per-session state must keep sessions apart: MCP 2026-07-28 has no
+  session IDs, so decline that version as `obscura-facade` does. The server must
   accept `--transport http --port N`, bind 127.0.0.1 only, and reject any
   request without `Authorization: Bearer $MCP_BEARER_TOKEN`. Ports are
   8101-8199, minus 8181 (qmd). After pulling new server code, run

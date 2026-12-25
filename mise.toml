@@ -54,15 +54,16 @@ description = "config-sync: apply serve, instructions, mcp, hooks and marketplac
 run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py"
 
 [tasks."serve:check"]
-description = "config-sync dry run for macOS LaunchAgents only"
+description = "config-sync dry run for shared MCP servers only (LaunchAgents, scheduled tasks)"
 run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --dry-run --kind serve"
 
 [tasks."serve:apply"]
-description = "config-sync apply for macOS LaunchAgents only"
+description = "config-sync apply for shared MCP servers only (LaunchAgents, scheduled tasks)"
 run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --kind serve"
 
 [tasks."serve:restart"]
-description = "Restart every served MCP LaunchAgent on macOS"
+description = "Restart every shared MCP server (run after pulling server code)"
+run_windows = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --restart-serve"
 run = '''
 for p in "$HOME"/Library/LaunchAgents/local.mcp.*.plist; do
   [ -e "$p" ] || continue

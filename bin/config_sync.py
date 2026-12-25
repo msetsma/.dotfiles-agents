@@ -6,6 +6,7 @@ Usage
   config-sync                       apply all implemented kinds
   config-sync --dry-run             show changes, write nothing
   config-sync --kind instructions   limit to one or more kinds
+  config-sync --restart-serve       restart the served MCP servers (Windows)
   config-sync --within DIR          refuse unless every path used is under DIR
 """
 
@@ -29,6 +30,7 @@ from agentkit.marketplace import sync_marketplace
 from agentkit.mcp import sync_mcp
 from agentkit.ownership import Record, load_record
 from agentkit.serve import sync_serve
+from agentkit.serve_windows import sync_serve_windows
 from agentkit.source import Source, load_source
 
 
@@ -38,6 +40,8 @@ type Handler = Callable[[Source, Record, Path, bool], tuple[bool, Record]]
 
 
 def _run_serve(source: Source, record: Record, record_path: Path, dry_run: bool) -> tuple[bool, Record]:
+    if source.platform == 'win32':
+        return sync_serve_windows(source, record, record_path, dry_run=dry_run)
     return sync_serve(source, record, record_path, dry_run=dry_run)
 
 
@@ -115,8 +119,19 @@ def run(places: Places, *, dry_run: bool, kinds: Sequence[str] | None = None, wi
     return dirty
 
 
+def restart_served(places: Places) -> None:
+    """Restart every served server on Windows, first updating what each one runs from."""
+    if places.platform != 'win32':
+        raise SyncError('--restart-serve is for Windows; on macOS use `mise run serve:restart`')
+    source = load_source(places.catalog, places.platform)
+    sync_serve_windows(source, load_record(places.record), places.record, dry_run=False, restart=True)
+
+
 def _guarded(args: argparse.Namespace) -> tuple[str, bool]:
     try:
+        if args.restart_serve:
+            restart_served(Places.default())
+            return '', True
         return '', run(Places.default(), dry_run=args.dry_run, kinds=args.kind, within=args.within)
     except SyncError as exc:
         return str(exc), False
@@ -126,6 +141,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description='Materialise client-config kinds of the agent catalog.')
     ap.add_argument('--dry-run', action='store_true', help='show changes, write nothing')
     ap.add_argument('--kind', action='append', choices=KINDS, help='limit to a kind (repeatable)')
+    ap.add_argument('--restart-serve', action='store_true', help='Windows: restart every served MCP server')
     ap.add_argument('--within', type=Path, help='refuse to run unless every path used is under this one')
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format='%(message)s', stream=sys.stdout)

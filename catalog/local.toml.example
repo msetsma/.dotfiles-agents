@@ -8,10 +8,14 @@
 # Azure DevOps organization slug used by the azure-devops server.
 ADO_ORG = "your-ado-org"
 
-# Bearer token every [serve] server requires (macOS). Sync puts it in each
-# LaunchAgent's env and in the clients' Authorization header. Generate one per
+# Bearer token every [serve] server requires. Sync puts it in each server's env
+# and in the clients' Authorization header. Generate one per
 # machine: python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
 # MCP_SERVE_TOKEN = "..."
+
+# Windows: the pythonw.exe that hosts the shared servers. Use uv's version-less
+# folder, which survives patch upgrades.
+# SERVE_PYTHON = "C:/Users/<you>/AppData/Roaming/uv/python/cpython-3.14-windows-x86_64-none/pythonw.exe"
 
 # Repo checkout path on Windows. Use forward slashes: hook commands run under
 # bash, which reads backslashes as escapes.

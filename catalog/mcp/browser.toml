@@ -14,3 +14,19 @@ args = ["run", "--directory", "${AGENT_HOME}/vendor/obscura-facade",
 manager = "git"
 repo = "msetsma/obscura-facade"
 path = "${AGENT_HOME}/vendor/obscura-facade"
+
+# One shared copy on 127.0.0.1:8104 on Windows (scheduled task \agentkit\browser).
+# Each MCP session gets its own obscura process, started on its first browser
+# call, so sessions never share tabs or cookies. macOS keeps stdio: untested there.
+[serve]
+platforms = ["win32"]
+port      = 8104
+args      = ["--transport", "http", "--port", "8104"]
+
+[serve.win32]
+cwd    = "${AGENT_HOME}/vendor/obscura-facade"
+launch = ["${AGENT_HOME}/vendor/obscura-facade/.venv/Scripts/python.exe", "-m", "obscura_facade.server",
+          "--stealth", "--allow-private-network",
+          "--obscura-path", "${OBSCURA}",
+          "--storage-state", "${AGENT_HOME}/vendor/obscura-facade/state.json"]
+setup  = [["uv", "sync", "--frozen", "--quiet", "--directory", "${AGENT_HOME}/vendor/obscura-facade"]]
