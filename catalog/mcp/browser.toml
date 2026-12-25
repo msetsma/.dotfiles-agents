@@ -29,4 +29,4 @@ launch = ["${AGENT_HOME}/vendor/obscura-facade/.venv/Scripts/python.exe", "-m", 
           "--stealth", "--allow-private-network",
           "--obscura-path", "${OBSCURA}",
           "--storage-state", "${AGENT_HOME}/vendor/obscura-facade/state.json"]
-setup  = [["uv", "sync", "--frozen", "--quiet", "--directory", "${AGENT_HOME}/vendor/obscura-facade"]]
+setup  = [["uv", "sync", "--quiet", "--directory", "${AGENT_HOME}/vendor/obscura-facade"]]  # uv.lock is untracked there
