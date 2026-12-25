@@ -81,6 +81,7 @@ Check each server with `--help` before choosing a mode. Do not guess flags.
 | azure-devops | check | `@azure-devops/mcp --help`. Otherwise proxy. `-a azcli` needs `HOME`. Replace `npx -y` in the plist with a pinned install so launchd restarts don't hit npm every time. |
 | databricks, apple-mail | proxy or native | Lower priority. Do these after the first batch works. |
 | browser (obscura-facade) | native, Windows only | One facade; each MCP session gets its own obscura process, started on its first browser call. See section 8. macOS keeps stdio until someone tests it there. |
+| argus | stdio, wrapped by `bin/mcp_share.py`, Windows only | Port 8105. Read-only and keeps no session state, so one copy serves everyone. See section 8. |
 | context7 | remote | Hosted at `mcp.context7.com/mcp`, no account needed. The npm package only proxied to it. |
 | iMCP, github | keep as is | iMCP is a thin client of the app, github is already remote. |
 
@@ -161,6 +162,11 @@ lock could not be renamed away, and contention raised `PermissionError`.
 
 **qmd.** Nothing served port 8181 on Windows, so each notes search ran the qmd CLI and loaded the
 models again: 27 s and 1.8 GB, against 1-2 s from a warm daemon that idles at under 100 MB.
+
+**argus.** `argus.exe --mcp` speaks only stdio and relays to the running app. `bin/mcp_share.py` serves
+it: standard library only, so no extra package to pin, and it checks the bearer token. It starts the
+relay on the first call and closes it after 10 idle minutes. Argus's relay and app must be the same
+version, so one left running across an update would stop answering.
 
 ## Expected result
 

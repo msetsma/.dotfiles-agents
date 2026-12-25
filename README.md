@@ -62,6 +62,7 @@ exists, so the first `mise run update` needs the personal key in
 │   ├── agentkit/           # shared catalog, context, atomic I/O, ownership record and per-kind modules
 │   ├── serve_host.py       # Windows: keeps one shared MCP server running
 │   ├── mcp_bridge.py       # Windows: connects Claude Desktop to a shared server
+│   ├── mcp_share.py        # Windows: shares a stdio-only MCP server over HTTP
 │   ├── agent_update.py     # npm, uv, git vendor repos and databricks updates
 │   └── clean-python        # Python quality gate (ruff + ty + pygate)
 ├── githooks/               # global git hooks: the Python check on commit, then the repo's own hooks
@@ -239,6 +240,11 @@ stops one whose `[serve]` is gone. `mise run check` only shows the plan.
 | Files | `~/Library/LaunchAgents/` | `~/.local/state/dotfiles-agents/serve/` |
 | Status | `launchctl print gui/$UID/local.mcp.<name>` | `schtasks /Query /TN \agentkit\<name>` |
 
+A program that only speaks stdio, like Argus, is put on its port by
+[`bin/mcp_share.py`](bin/mcp_share.py), which checks the token and passes every
+session's calls to one copy. See [`catalog/mcp/argus.toml`](catalog/mcp/argus.toml). Use it only for
+servers that keep no session state.
+
 Claude Desktop needs the bridge because it accepts only servers it launches
 itself. No client starts its own copy when a shared server is down: Claude Code
 and Codex report it as not connected, and the bridge waits up to a minute.
@@ -285,6 +291,7 @@ Short command names like `uv`, `npx` and `entra-mcp` are looked up in
 | `azure-devops`                               | external | `npx @azure-devops/mcp@latest ${ADO_ORG} -a azcli`                      | Claude Code, Claude Desktop        |      |
 | `github`                                     | external | remote `api.githubcopilot.com/mcp/`                                     | Claude Code                        |      |
 | `context7`                                   | external | remote `mcp.context7.com/mcp`                                           | Claude Code, Codex                           |      |
+| `argus`                                      | external | `C:\Program Files\Argus\argus.exe --mcp` (Windows app), shared through [`bin/mcp_share.py`](bin/mcp_share.py) | Claude Code | 8105 (Windows) |
 | `qmd`                                        | external | `qmd mcp` (mise)                                                        | none: `notes` searches through it            | 8181 (Windows) |
 
 </details>
