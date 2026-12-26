@@ -311,7 +311,7 @@ Short command names like `uv`, `npx` and `entra-mcp` are looked up in
 
 | Rule set | Clients | Loads | What it does |
 |---|---|---|---|
-| `common` | Claude Code | always | Coding style, Git workflow, API response format, security checks and testing for every project |
+| `common` | Claude Code | always | Coding style, Git workflow, API response format, security checks, testing and working habits (commands, fixes, short writing) for every project |
 | `python` | Claude Code | with `.py` and `.pyi` files | The Python rules the [gate](#python-gate) can't check: architecture, error handling, data modeling, testing |
 
 ### Skill packs
