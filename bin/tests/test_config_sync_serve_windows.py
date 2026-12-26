@@ -15,7 +15,7 @@ from agentkit.errors import CatalogError, SyncError
 
 
 NOTES = """name = "notes"
-clients = ["claude-code", "claude-desktop", "codex"]
+clients = ["claude-code", "claude-desktop", "codex", "antigravity"]
 [launch]
 command = "uv"
 args = ["run", "notes-mcp"]
@@ -86,6 +86,7 @@ def sync(tmp_path: Path) -> Callable[..., bool]:
         ('claude-code', 'code.json', 'json', 'mcpServers'),
         ('claude-desktop', 'desktop.json', 'json', 'mcpServers'),
         ('codex', 'codex.toml', 'toml', 'mcp_servers'),
+        ('antigravity', 'antigravity.json', 'json', 'mcpServers'),
     ]
     (cat / 'clients.toml').write_text(
         '\n'.join(
@@ -121,13 +122,16 @@ def test_job_and_task_files(tmp_path: Path, windows: FakeWindows, sync: Callable
 
 
 def test_no_client_starts_its_own_copy(tmp_path: Path, windows: FakeWindows, sync: Callable[..., bool]) -> None:
+    (tmp_path / 'antigravity.json').touch()  # Antigravity creates its config empty.
     sync()
     headers = {'Authorization': 'Bearer tok-123'}
     url = 'http://127.0.0.1:8103/mcp'
     code = json.loads((tmp_path / 'code.json').read_text(encoding='utf-8'))
     codex = tomllib.loads((tmp_path / 'codex.toml').read_text(encoding='utf-8'))
     desktop = json.loads((tmp_path / 'desktop.json').read_text(encoding='utf-8'))
+    antigravity = json.loads((tmp_path / 'antigravity.json').read_text(encoding='utf-8'))
     assert code['mcpServers']['notes'] == {'type': 'http', 'url': url, 'headers': headers}
+    assert antigravity['mcpServers']['notes'] == {'serverUrl': url, 'headers': headers}
     assert codex['mcp_servers']['notes'] == {'url': url, 'http_headers': headers}
     assert desktop['mcpServers']['notes'] == {
         'command': '/py/pythonw.exe',

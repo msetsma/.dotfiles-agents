@@ -2,7 +2,7 @@ name        = "argus"
 description = "Argus task manager (Windows): read-only live and past CPU, memory and process data. Needs Settings > AI access > Allow AI clients in Argus."
 kind        = "local"
 origin      = "external"
-clients     = ["claude-code"]
+clients     = ["claude-code", "claude-desktop", "codex", "antigravity"]
 tags        = ["personal"]
 
 [launch]

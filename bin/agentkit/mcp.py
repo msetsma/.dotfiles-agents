@@ -23,7 +23,7 @@ KIND = 'mcp'
 SERVE_PORTS = range(8101, 8200)
 # The search daemon of the notes server: a macOS LaunchAgent made outside this repo, qmd.toml on Windows.
 RESERVED_PORTS = {8181: 'qmd'}
-HTTP_STYLES = frozenset({'claude-code', 'codex'})
+HTTP_STYLES = frozenset({'claude-code', 'codex', 'antigravity'})
 SERVE_PLATFORMS = ('darwin', 'win32')
 CODEX_KEYS = ('command', 'args', 'env')
 CODEX_SELF_KEYS = frozenset({'tools'})
@@ -218,6 +218,12 @@ def _render_codex(srv: Server, url: str, headers: Mapping[str, str], *, is_local
     return {'url': url, 'http_headers': dict(headers)} if headers else {'url': url}
 
 
+def _render_antigravity(srv: Server, url: str, headers: Mapping[str, str], *, is_local: bool) -> dict[str, Any]:
+    if is_local:
+        return {'command': srv.command, 'args': list(srv.args), 'env': dict(srv.env)}
+    return {'serverUrl': url, 'headers': dict(headers)} if headers else {'serverUrl': url}
+
+
 def _render(srv: Server, cli: Mapping[str, Any], client: str, state: Path) -> dict[str, Any]:
     style = cli['style']
     use_http = srv.serve is not None and style in HTTP_STYLES and client in srv.serve.clients
@@ -245,6 +251,8 @@ def _render(srv: Server, cli: Mapping[str, Any], client: str, state: Path) -> di
             out = _render_http(url, headers)
     elif style == 'codex':
         out = _render_codex(srv, url, headers, is_local=is_local)
+    elif style == 'antigravity':
+        out = _render_antigravity(srv, url, headers, is_local=is_local)
     else:
         raise CatalogError(f'[{client}] unsupported mcp style {style!r}')
 

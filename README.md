@@ -120,6 +120,7 @@ comments in it, and never logs rendered entries or tokens.
 | Codex          | skill packs  | `~/.agents/skills/`                                               | install  |
 | Codex          | hooks        | `~/.codex/hooks.json` → `hooks`                                   | merge    |
 | Codex          | instructions | `~/.codex/AGENTS.md`                                              | block    |
+| Antigravity    | mcp          | `~/.gemini/config/mcp_config.json` → `mcpServers`                 | merge    |
 | Antigravity    | skill packs  | `~/.gemini/config/skills/`                                        | install  |
 
 
@@ -230,7 +231,7 @@ stops one whose `[serve]` is gone. `mise run check` only shows the plan.
 | Runs as | LaunchAgent `local.mcp.<name>` | Scheduled task `\agentkit\<name>`, which runs the hidden [`bin/serve_host.py`](bin/serve_host.py) |
 | Starts | At login | At logon. It checks again every minute and does nothing while a copy runs |
 | After a crash | launchd restarts it | The host restarts it in about 1 s (up to 30 s if it keeps crashing). If the host itself ends, the task is back within a minute |
-| Claude Code, Codex | Connect to `http://127.0.0.1:<port>/mcp` | Same |
+| Claude Code, Codex, Antigravity | Connect to `http://127.0.0.1:<port>/mcp` | Same |
 | Claude Desktop | Starts its own copy | Starts [`bin/mcp_bridge.py`](bin/mcp_bridge.py), a small process that only connects |
 | Files | `~/Library/LaunchAgents/` | `~/.local/state/dotfiles-agents/serve/` |
 | Status | `launchctl print gui/$UID/local.mcp.<name>` | `schtasks /Query /TN \agentkit\<name>` |
@@ -241,8 +242,9 @@ session's calls to one copy. See [`catalog/mcp/argus.toml`](catalog/mcp/argus.to
 servers that keep no session state.
 
 Claude Desktop needs the bridge because it accepts only servers it launches
-itself. No client starts its own copy when a shared server is down: Claude Code
-and Codex report it as not connected, and the bridge waits up to a minute.
+itself. No client starts its own copy when a shared server is down: Claude Code,
+Codex and Antigravity report it as not connected, and the bridge waits up to a
+minute.
 
 Logs are in `~/.cache/mcp/`. After you pull new server code, run
 `mise run serve:restart`, or the old code keeps running. To stop one on Windows,
@@ -276,17 +278,17 @@ Short command names like `uv`, `npx` and `entra-mcp` are looked up in
 | Server                                       | Origin   | Launch                                                                  | Clients                                      | Port |
 |----------------------------------------------|----------|-------------------------------------------------------------------------|----------------------------------------------|------|
 | [`sharepoint-mcp`](https://github.com/msetsma/sharepoint-mcp) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/sharepoint-mcp server.py` | Claude Code, Claude Desktop        | 8102 (macOS) |
-| [`notes`](https://github.com/msetsma/notes-mcp) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/notes-mcp notes-mcp`      | Claude Code, Claude Desktop        | 8103 (macOS, Windows) |
+| [`notes`](https://github.com/msetsma/notes-mcp) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/notes-mcp notes-mcp`      | Claude Code, Claude Desktop, Codex, Antigravity | 8103 (macOS, Windows) |
 | [`teams-browser`](https://github.com/msetsma/teams-mcp) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/teams-mcp --extra mcp teams-browser-mcp` | Claude Code, Claude Desktop        | 8101 (macOS) |
 | [`entra-mcp`](https://github.com/msetsma/entra-mcp) | custom   | `entra-mcp` (uv tool)                                                   | Claude Code, Claude Desktop, Codex |      |
-| [`browser`](https://github.com/msetsma/obscura-facade) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/obscura-facade obscura-facade --stealth --allow-private-network --obscura-path ${OBSCURA}` (wraps the obscura binary, which is not registered itself) | Claude Code, Claude Desktop | 8104 (Windows) |
+| [`browser`](https://github.com/msetsma/obscura-facade) | custom   | `uv run --directory ~/.dotfiles-agents/vendor/obscura-facade obscura-facade --stealth --allow-private-network --obscura-path ${OBSCURA}` (wraps the obscura binary, which is not registered itself) | Claude Code, Claude Desktop, Codex, Antigravity | 8104 (Windows) |
 | `apple-mail`                                 | external | `apple-mail-mcp` (uv tool)                                              | Claude Code, Claude Desktop        |      |
 | `databricks`                                 | external | `uv run --quiet --project ~/.dotfiles-agents/mcp/databricks-mcp databricks-mcp` | Claude Code, Claude Desktop, Codex |      |
 | `azure`                                      | external | `npx @azure/mcp@latest server start`                                    | Claude Code, Claude Desktop        |      |
 | `azure-devops`                               | external | `npx @azure-devops/mcp@latest ${ADO_ORG} -a azcli`                      | Claude Code, Claude Desktop        |      |
 | `github`                                     | external | remote `api.githubcopilot.com/mcp/`                                     | Claude Code                        |      |
-| `context7`                                   | external | remote `mcp.context7.com/mcp`                                           | Claude Code, Codex                           |      |
-| `argus`                                      | external | `C:\Program Files\Argus\argus.exe --mcp` (Windows app), shared through [`bin/mcp_share.py`](bin/mcp_share.py) | Claude Code | 8105 (Windows) |
+| `context7`                                   | external | remote `mcp.context7.com/mcp`                                           | Claude Code, Codex, Antigravity |      |
+| `argus`                                      | external | `C:\Program Files\Argus\argus.exe --mcp` (Windows app), shared through [`bin/mcp_share.py`](bin/mcp_share.py) | Claude Code, Claude Desktop, Codex, Antigravity | 8105 (Windows) |
 | `qmd`                                        | external | `qmd mcp` (mise)                                                        | none: `notes` searches through it            | 8181 (Windows) |
 
 </details>

@@ -2,7 +2,7 @@ name        = "context7"
 description = "Context7: current library and framework docs on demand."
 kind        = "remote"
 origin      = "external"
-clients     = ["claude-code", "codex"]
+clients     = ["claude-code", "codex", "antigravity"]
 
 # Hosted by Context7, no account needed. The npm package was only a local proxy
 # to the same service, and every session started its own copy of it.
