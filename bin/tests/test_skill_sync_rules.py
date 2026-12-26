@@ -41,12 +41,12 @@ def test_a_rule_set_is_linked_and_leaves_with_its_catalog_entry(tmp_path: Path) 
     assert [entry.name for entry in rules.iterdir()] == ['common']
 
 
-def test_a_retired_rule_set_is_unlinked(tmp_path: Path) -> None:
+def test_deleting_the_whole_rules_folder_unlinks_every_rule_set(tmp_path: Path) -> None:
     world, rules = _world_with_rules(tmp_path, 'common', 'python')
     world.run_new()
-    (world.catalog / 'retired.toml').write_text('rules = ["python"]\n', encoding='utf-8')
+    shutil.rmtree(world.catalog / 'rules')
     assert world.run_new()
-    assert [entry.name for entry in rules.iterdir()] == ['common']
+    assert not list(rules.iterdir())
 
 
 def test_hand_made_rules_are_left_alone(tmp_path: Path) -> None:

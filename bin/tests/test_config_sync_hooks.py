@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
 from pathlib import Path
 
 import config_sync
@@ -11,7 +10,7 @@ import pytest
 from agentkit.errors import CatalogError
 
 
-def _setup_catalog(root: Path, *, hooks: dict[str, str], retired: Sequence[str] = (), local: str = '') -> Path:
+def _setup_catalog(root: Path, *, hooks: dict[str, str], local: str = '') -> Path:
     cat = root / 'catalog'
     (cat / 'hooks').mkdir(parents=True, exist_ok=True)
     for name, body in hooks.items():
@@ -25,8 +24,6 @@ def _setup_catalog(root: Path, *, hooks: dict[str, str], retired: Sequence[str] 
     )
     (cat / 'clients.toml').write_text(clients, encoding='utf-8')
     (cat / 'paths.toml').write_text('[vars]\nAGENT_HOME = "/repo"\n', encoding='utf-8')
-    ret = ', '.join(f'"{r}"' for r in retired)
-    (cat / 'retired.toml').write_text(f'hook_commands = [{ret}]\n', encoding='utf-8')
     (cat / 'local.toml').write_text(local, encoding='utf-8')
     return cat
 
@@ -51,16 +48,15 @@ SAMPLE_HOOKS = {
 def test_hooks_and_user_group_protection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     local = '[kinds]\nhooks = false\n'
     new_root = tmp_path / 'new'
-    new_cat = _setup_catalog(new_root, hooks=SAMPLE_HOOKS, retired=['old-cmd'], local=local)
+    new_cat = _setup_catalog(new_root, hooks=SAMPLE_HOOKS, local=local)
 
-    # Seed a hand-written group, a retired group, and a drifted catalog group.
+    # Seed a hand-written group and a drifted catalog group.
     seed = {
         'theme': 'dark',
         'hooks': {
             'PostToolUse': [
                 {'matcher': 'Bash', 'hooks': [{'type': 'command', 'command': 'user-hook'}]},
                 {'matcher': 'OldMatcher', 'hooks': [{'type': 'command', 'command': '/repo/bin/clean-python'}]},
-                {'matcher': '', 'hooks': [{'type': 'command', 'command': 'old-cmd'}]},
             ]
         },
     }
@@ -82,7 +78,7 @@ def test_hooks_ownership_removes_dropped_hook_and_refuses_jsonc(tmp_path: Path) 
     cat = _setup_catalog(tmp_path, hooks=SAMPLE_HOOKS, local='[kinds]\nhooks = false\n')
     assert _run_new(tmp_path, cat) is True
 
-    # Drop py-stop from catalog without adding to retired.toml.
+    # Drop py-stop from the catalog.
     (cat / 'hooks' / 'py-stop.toml').unlink()
     assert _run_new(tmp_path, cat) is True
     claude_hooks = json.loads((tmp_path / 'home' / 'claude-settings.json').read_text(encoding='utf-8'))['hooks']

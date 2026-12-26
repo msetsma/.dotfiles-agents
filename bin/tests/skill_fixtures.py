@@ -96,7 +96,6 @@ class World:
         ]
         (world.catalog / 'clients.toml').write_text('\n'.join(blocks), encoding='utf-8')
         (world.catalog / 'paths.toml').write_text('[commands]\nnpx = "npx"\n', encoding='utf-8')
-        (world.catalog / 'retired.toml').write_text('skills = []\n', encoding='utf-8')
         (world.catalog / 'skillpacks').mkdir()
         pack = 'name = "p"\nrepo = "me/pack"\nref = "dist"\nclients = ["claude-code", "codex", "antigravity"]\n'
         (world.catalog / 'skillpacks' / 'p.toml').write_text(pack, encoding='utf-8')

@@ -60,12 +60,12 @@ class Catalog:
 
 
 def _linked(source: Source, kind: str) -> tuple[Linked, ...]:
-    root, dropped = source.root / kind, frozenset(source.retired(kind))
+    root = source.root / kind
     items = source.items(kind)
     for item in items:
         if not any((root / item['name']).glob(LINKED[kind])):
             raise CatalogError(f'{kind} {item["name"]}: missing {root / item["name"] / LINKED[kind]}')
-    keep = [i for i in items if source.wants(i) and i['name'] not in dropped]
+    keep = [i for i in items if source.wants(i)]
     return tuple(Linked(i['name'], root / i['name'], frozenset(i.get('clients', []))) for i in keep)
 
 

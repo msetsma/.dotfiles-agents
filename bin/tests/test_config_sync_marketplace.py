@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
 from pathlib import Path
 
 import config_sync
 import pytest
 
 
-def _setup_catalog(root: Path, *, plugins: dict[str, str], retired: Sequence[str] = (), local: str = '') -> Path:
+def _setup_catalog(root: Path, *, plugins: dict[str, str], local: str = '') -> Path:
     cat = root / 'catalog'
     (cat / 'plugins').mkdir(parents=True, exist_ok=True)
     for name, body in plugins.items():
@@ -22,8 +21,6 @@ def _setup_catalog(root: Path, *, plugins: dict[str, str], retired: Sequence[str
     )
     (cat / 'clients.toml').write_text(clients, encoding='utf-8')
     (cat / 'paths.toml').write_text('[vars]\nAGENT_HOME = "/repo"\n', encoding='utf-8')
-    ret = ', '.join(f'"{r}"' for r in retired)
-    (cat / 'retired.toml').write_text(f'plugins = [{ret}]\n', encoding='utf-8')
     (cat / 'local.toml').write_text(local, encoding='utf-8')
     return cat
 
@@ -52,24 +49,22 @@ SAMPLE_PLUGINS = {
 }
 
 
-def test_marketplace_ordering_options_and_retirement(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_marketplace_ordering_and_options(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     local = '[kinds]\nmarketplace = false\n'
     new_root = tmp_path / 'new'
-    new_cat = _setup_catalog(new_root, plugins=SAMPLE_PLUGINS, retired=['gone'], local=local)
+    new_cat = _setup_catalog(new_root, plugins=SAMPLE_PLUGINS, local=local)
 
     seed = {
-        'enabledPlugins': {'hand@other': True, 'sidebar@msetsma-mods': True, 'gone@old-mkt': True},
-        'extraKnownMarketplaces': {'old-mkt': {'source': {'source': 'github', 'repo': 'a/b'}}},
-        'pluginConfigs': {'hand@other': {'custom': 1}, 'gone@old-mkt': {'options': {'x': 1}}},
+        'enabledPlugins': {'hand@other': True, 'sidebar@msetsma-mods': True},
+        'pluginConfigs': {'hand@other': {'custom': 1}},
     }
     home = new_root / 'home'
     home.mkdir(parents=True, exist_ok=True)
     (home / 'settings.json').write_text(json.dumps(seed), encoding='utf-8')
 
-    _, new_calls = _run_new(monkeypatch, new_root, new_cat)
+    _run_new(monkeypatch, new_root, new_cat)
 
     new_raw = (new_root / 'home' / 'settings.json').read_bytes().decode('utf-8').replace('\r\n', '\n')
-    assert ['uninstall', 'gone@old-mkt'] in new_calls
     # Ranked 'style' loads first.
     doc = json.loads(new_raw)
     assert list(doc['enabledPlugins']) == ['style@msetsma-mods', 'hand@other', 'sidebar@msetsma-mods']
@@ -89,13 +84,21 @@ def test_marketplace_ownership_removes_dropped_plugin_and_refuses_jsonc(
     dirty, _ = _run_new(monkeypatch, tmp_path, cat)
     assert dirty is True
 
-    # Drop sidebar from catalog without adding to retired.toml.
+    # Drop sidebar from the catalog. Its marketplace stays while style uses it.
     (cat / 'plugins' / 'sidebar.toml').unlink()
     dirty, calls = _run_new(monkeypatch, tmp_path, cat)
     assert dirty is True
     assert ['uninstall', 'sidebar@msetsma-mods'] in calls
     doc = json.loads((home / 'settings.json').read_text(encoding='utf-8'))
     assert list(doc['enabledPlugins']) == ['style@msetsma-mods', 'hand@other']
+    assert 'msetsma-mods' in doc['extraKnownMarketplaces']
+
+    # The last plugin of a marketplace takes the marketplace and its options with it.
+    (cat / 'plugins' / 'style.toml').unlink()
+    _, calls = _run_new(monkeypatch, tmp_path, cat)
+    assert calls == [['uninstall', 'style@msetsma-mods'], ['marketplace', 'remove', 'msetsma-mods']]
+    doc = json.loads((home / 'settings.json').read_text(encoding='utf-8'))
+    assert doc == {'enabledPlugins': {'hand@other': True}, 'extraKnownMarketplaces': {}, 'pluginConfigs': {}}
 
     # JSONC refused untouched.
     raw = '// comment\n{"enabledPlugins": {}}\n'

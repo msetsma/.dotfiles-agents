@@ -30,9 +30,9 @@ def _missing_copy(world: World) -> None:
 
 
 def _partly_removed(world: World) -> None:
-    """One skill gone from the catalog, one retired, one dropped from the pack and one added."""
+    """Two skills gone from the catalog, one dropped from the pack and one added."""
     world.drop_catalog_skill('b')
-    (world.catalog / 'retired.toml').write_text('skills = ["c"]\n', encoding='utf-8')
+    world.drop_catalog_skill('c')
     shutil.rmtree(world.origin / 'skills' / 'pk-old')
     add_skill(world.origin / 'skills' / 'pk-fresh')
     world.publish()

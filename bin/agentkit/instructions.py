@@ -38,7 +38,6 @@ class Instruction:
 
 def _load(source: Source) -> tuple[Instruction, ...]:
     root = source.root / KIND
-    retired = frozenset(source.retired(KIND))
     raws = [item for item in source.items(KIND) if source.wants(item)]
     for line in source.unsupported(KIND, KIND, raws):
         log.warning('config-sync: warning: %s', line)
@@ -47,8 +46,7 @@ def _load(source: Source) -> tuple[Instruction, ...]:
         md = root / f'{item["name"]}.md'
         if not md.is_file():
             raise CatalogError(f'instructions {item["name"]}: missing {md}')
-        if item['name'] not in retired:
-            out.append(Instruction(item['name'], frozenset(item.get('clients', [])), md.read_text(encoding='utf-8')))
+        out.append(Instruction(item['name'], frozenset(item.get('clients', [])), md.read_text(encoding='utf-8')))
     return tuple(out)
 
 

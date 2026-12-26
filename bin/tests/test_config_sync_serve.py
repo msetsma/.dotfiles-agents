@@ -23,7 +23,6 @@ def _make_catalog(root: Path, *, servers: dict[str, str]) -> Path:
     (cat / 'paths.toml').write_text(
         '[commands]\nuv = "/shims/uv"\n[vars]\nAGENT_HOME = "/repo"\nSERVE_PATH = "/shims:/usr/bin"\n', encoding='utf-8'
     )
-    (cat / 'retired.toml').write_text('mcp = []\n', encoding='utf-8')
     (cat / 'local.toml').write_text('[vars]\nMCP_SERVE_TOKEN = "tok-123"\n[kinds]\nserve = false\n', encoding='utf-8')
     return cat
 

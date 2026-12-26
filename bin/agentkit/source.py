@@ -65,10 +65,6 @@ class Source:
         excluded = item['name'] in profile.get('exclude', [])
         return not excluded and not set(item.get('tags', [])) & set(profile.get('exclude_tags', []))
 
-    def retired(self, kind: str) -> list[str]:
-        """The ``retired.toml`` list for ``kind``, with ``~`` and catalog variables filled in."""
-        return self.context.expand(read_toml(self.root / 'retired.toml').get(kind, []))
-
     def blocks(self, kinds: Iterable[str]) -> tuple[Block, ...]:
         """The tables named ``kinds`` of each selected client, client by client."""
         names = tuple(kinds)

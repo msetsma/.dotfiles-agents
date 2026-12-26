@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 import tomllib
-from collections.abc import Sequence
 from pathlib import Path
 
 import config_sync
@@ -13,9 +12,7 @@ import pytest
 from agentkit.errors import CatalogError
 
 
-def _setup_catalog(
-    root: Path, *, servers: dict[str, str], retired: Sequence[str] = (), local: str = '', paths: str = ''
-) -> Path:
+def _setup_catalog(root: Path, *, servers: dict[str, str], local: str = '', paths: str = '') -> Path:
     cat = root / 'catalog'
     (cat / 'mcp').mkdir(parents=True, exist_ok=True)
     for name, body in servers.items():
@@ -25,15 +22,13 @@ def _setup_catalog(
         f'[claude-code.mcp]\npath = "{(home / ".claude.json").as_posix()}"\nformat = "json"\n'
         'container = ["mcpServers"]\nstyle = "claude-code"\n\n'
         f'[claude-desktop.mcp]\npath = "{(home / "claude_desktop.json").as_posix()}"\nformat = "json"\n'
-        'container = ["mcpServers"]\nstyle = "claude-desktop"\ninject_path = "/shims:/usr/bin"\n\n'
+        'container = ["mcpServers"]\nstyle = "claude-desktop"\ninject_path = "${HOME}/shims:/usr/bin"\n\n'
         f'[codex.mcp]\npath = "{(home / "codex.toml").as_posix()}"\nformat = "toml"\n'
         'container = ["mcp_servers"]\nstyle = "codex"\n'
     )
     (cat / 'clients.toml').write_text(clients, encoding='utf-8')
     default_paths = '[commands]\nuv = "/shims/uv"\nnpx = ["cmd", "/c", "npx"]\n\n[vars]\nAGENT_HOME = "/repo"\nSERVE_PATH = "/shims:/usr/bin"\n'
     (cat / 'paths.toml').write_text(paths or default_paths, encoding='utf-8')
-    ret = ', '.join(f'"{r}"' for r in retired)
-    (cat / 'retired.toml').write_text(f'mcp = [{ret}]\n', encoding='utf-8')
     (cat / 'local.toml').write_text(local, encoding='utf-8')
     return cat
 
@@ -80,9 +75,9 @@ def test_mcp_empty_populated_drifted_and_handmade(
 ) -> None:
     local = '[vars]\nMCP_SERVE_TOKEN = "tok-secret-123"\n[kinds]\nmcp = false\n'
     new_root = tmp_path / f'{platform}-new'
-    new_cat = _setup_catalog(new_root, servers=SAMPLE_SERVERS, retired=['old-srv'], local=local)
+    new_cat = _setup_catalog(new_root, servers=SAMPLE_SERVERS, local=local)
 
-    # Seed hand-made neighbours, a retired server, a drifted server with a stale key, and Codex tool approvals.
+    # Seed hand-made neighbours, a drifted server with a stale key, and Codex tool approvals.
     home = new_root / 'home'
     home.mkdir(parents=True, exist_ok=True)
     (home / '.claude.json').write_text(
@@ -91,7 +86,6 @@ def test_mcp_empty_populated_drifted_and_handmade(
                 'other': 1,
                 'mcpServers': {
                     'handmade': {'type': 'stdio', 'command': 'my-bin', 'args': []},
-                    'old-srv': {'type': 'stdio', 'command': 'gone', 'args': []},
                     'notes': {'type': 'stdio', 'command': 'stale', 'args': [], 'stale_key': True},
                 },
             }
@@ -100,7 +94,6 @@ def test_mcp_empty_populated_drifted_and_handmade(
     )
     (home / 'codex.toml').write_text(
         '[mcp_servers.handmade]\ncommand = "my-bin"\nargs = []\n\n'
-        '[mcp_servers.old-srv]\ncommand = "gone"\nargs = []\n\n'
         '[mcp_servers.notes]\ncommand = "stale"\nargs = []\nstale_key = true\n\n'
         '[mcp_servers.notes.tools.search]\napproval_mode = "approve"\n',
         encoding='utf-8',
@@ -115,10 +108,12 @@ def test_mcp_empty_populated_drifted_and_handmade(
     # Unresolved ${VAR} kept verbatim.
     claude_doc = _parsed_state(new_root)['.claude.json']
     assert isinstance(claude_doc, dict)
-    assert 'old-srv' not in claude_doc['mcpServers']
     assert 'stale_key' not in claude_doc['mcpServers']['notes']
     assert claude_doc['mcpServers']['handmade']['command'] == 'my-bin'
     assert claude_doc['mcpServers']['remote-srv']['headers']['X-Key'] == '${REMOTE_KEY}'
+    desktop_doc = _parsed_state(new_root)['claude_desktop.json']
+    assert isinstance(desktop_doc, dict)
+    assert desktop_doc['mcpServers']['notes']['env']['PATH'] == f'{Path.home().as_posix()}/shims:/usr/bin'
     if platform == 'darwin':
         assert claude_doc['mcpServers']['notes']['type'] == 'http'
         assert claude_doc['mcpServers']['notes']['headers'] == {'Authorization': 'Bearer tok-secret-123'}
@@ -141,7 +136,7 @@ def test_mcp_ownership_removes_dropped_and_profile_excluded(tmp_path: Path) -> N
     (home / '.claude.json').write_text(json.dumps({'mcpServers': {'hand': {'command': 'x'}}}), encoding='utf-8')
     assert _run_new(tmp_path, cat) is True
 
-    # Drop 'drop' from catalog and exclude 'personal' via profile without touching retired.toml.
+    # Drop 'drop' from catalog and exclude 'personal' via profile.
     (cat / 'mcp' / 'drop.toml').unlink()
     (cat / 'local.toml').write_text('[profile]\nexclude_tags = ["personal"]\n[kinds]\nmcp = false\n', encoding='utf-8')
     assert _run_new(tmp_path, cat) is True

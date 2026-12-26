@@ -57,13 +57,12 @@ def _default_cli(command: Sequence[str], args: Sequence[str]) -> None:
 
 
 def _load(source: Source) -> tuple[MarketplacePlugin, ...]:
-    retired = frozenset(source.retired('plugins'))
     raws = [item for item in source.items('plugins') if source.wants(item)]
     for line in source.unsupported('plugins', 'plugins', raws):
         log.warning('config-sync: warning: %s', line)
     out: list[MarketplacePlugin] = []
     for raw in raws:
-        if 'marketplace' not in raw or raw['name'] in retired:
+        if 'marketplace' not in raw:
             continue
         order = raw.get('order')
         if order is not None and (not isinstance(order, int) or isinstance(order, bool)):
@@ -124,7 +123,7 @@ def _orphan_markets(enabled: Mapping[str, Any], removed: Sequence[str], want_mar
 
 
 def _diff_plugins(
-    doc: Mapping[str, Any], desired: Mapping[str, MarketplacePlugin], retired: frozenset[str], owned_ids: frozenset[str]
+    doc: Mapping[str, Any], desired: Mapping[str, MarketplacePlugin], owned_ids: frozenset[str]
 ) -> tuple[dict[str, Any], Diff]:
     enabled: Mapping[str, Any] = doc.get('enabledPlugins', {})
     markets: Mapping[str, Any] = doc.get('extraKnownMarketplaces', {})
@@ -137,7 +136,7 @@ def _diff_plugins(
         if i not in added
         and (markets.get(_market_of(i)) != want_markets[_market_of(i)] or _options_drift(configs, i, p))
     )
-    removed = sorted(i for i in enabled if i not in desired and (i.partition('@')[0] in retired or i in owned_ids))
+    removed = sorted(i for i in enabled if i not in desired and i in owned_ids)
     if _order_drift(enabled, desired):
         changed.append('enabledPlugins order')
     return want_markets, Diff(tuple(added), tuple(changed), tuple(removed))
@@ -161,18 +160,12 @@ def _reconcile_cli(
 
 
 def _sync_block(
-    block: Block,
-    plugins: tuple[MarketplacePlugin, ...],
-    retired: frozenset[str],
-    record: Record,
-    record_path: Path,
-    *,
-    dry_run: bool,
+    block: Block, plugins: tuple[MarketplacePlugin, ...], record: Record, record_path: Path, *, dry_run: bool
 ) -> tuple[bool, Record]:
     target = block.path
     jf = read_json(target)
     desired = {p.plugin_id: p for p in plugins if block.client in p.clients}
-    want_markets, diff = _diff_plugins(jf.doc, desired, retired, record.names(target, KIND))
+    want_markets, diff = _diff_plugins(jf.doc, desired, record.names(target, KIND))
     log_diff(log, block.client, 'plugins', target, diff, dry_run=dry_run)
     if jf.commented:
         if diff.dirty:
@@ -205,11 +198,10 @@ def _sync_block(
 def sync_marketplace(source: Source, record: Record, record_path: Path, *, dry_run: bool) -> tuple[bool, Record]:
     """Sync Claude Code marketplace plugins for every selected client that declares them."""
     plugins = _load(source)
-    retired = frozenset(source.retired('plugins'))
     dirty = False
     for block in source.blocks(('plugins',)):
         if block.table.get('style') != 'marketplace':
             continue
-        changed, record = _sync_block(block, plugins, retired, record, record_path, dry_run=dry_run)
+        changed, record = _sync_block(block, plugins, record, record_path, dry_run=dry_run)
         dirty |= changed
     return dirty, record

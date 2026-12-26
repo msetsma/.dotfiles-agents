@@ -1,3 +1,0 @@
-name        = "python"
-description = "Python rules the clean-python gate cannot check. Loads only when Claude works with .py or .pyi files."
-clients     = ["claude-code"]

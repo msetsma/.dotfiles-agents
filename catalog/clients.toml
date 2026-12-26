@@ -11,9 +11,6 @@
 #   [<client>.skills]   agent skills
 #       path        = directory holding one folder per skill
 #
-#   [<client>.rules]    rule sets (folders of Markdown, linked whole)
-#       path        = directory holding one folder per rule set
-#
 #   [<client>.skillpacks]  skill packs, installed with the `skills` CLI
 #       path        = directory that CLI copies this agent's global skills into
 #       agent       = the CLI's name for the agent (`npx skills add --agent`)
@@ -45,6 +42,7 @@ style     = "claude-code"
 [claude-code.skills]
 path = "~/.claude/skills"
 
+# The catalog has no rule sets any more. This block lets sync unlink the old ones.
 [claude-code.rules]
 path = "~/.claude/rules"
 
@@ -58,7 +56,7 @@ agent = "claude-code"
 # append by name) and owns
 # pluginConfigs[<id>].options for catalog plugins (set from `[options]`, removed
 # when a plugin has none), then runs `claude plugin` to fetch, install, and uninstall. Plugins installed
-# by hand stay enabled until listed under `plugins` in retired.toml.
+# by hand are left alone.
 [claude-code.plugins]
 path    = "~/.claude/settings.json"
 style   = "marketplace"
@@ -80,7 +78,7 @@ path        = "~/Library/Application Support/Claude/claude_desktop_config.json"
 format      = "json"
 container   = ["mcpServers"]
 style       = "claude-desktop"
-inject_path = "/Users/msetsma/.local/share/mise/shims:/Users/msetsma/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+inject_path = "${HOME}/.local/share/mise/shims:${HOME}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 [codex.mcp]
 path      = "~/.codex/config.toml"

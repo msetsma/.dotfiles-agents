@@ -10,12 +10,14 @@ MCP servers each live in their own repo under
 **When you create or change a resource, update its catalog entry and its row
 in the Inventory tables in [`README.md`](README.md).** The catalog is the single
 source of truth for everything the agents load: MCP servers (custom *and*
-third-party), skills, rules, skill packs, plugins, hooks and instructions; the README
+third-party), skills, skill packs, plugins, hooks and instructions; the README
 Inventory (one table per kind) is the human index. No catalog entry, no
 resource.
 
 Then run `mise run sync` to push the catalog into every
-agent. See [README.md](README.md) for the merge-vs-symlink model and
+agent. To remove a resource, delete its catalog entry and sync: each machine
+records what sync wrote there and takes it out again. Sync never removes
+anything it did not write. See [README.md](README.md) for the merge-vs-symlink model and
 [`mise.toml`](mise.toml), [`bin/skill_sync.py`](bin/skill_sync.py),
 [`bin/config_sync.py`](bin/config_sync.py), and [`bin/agentkit/`](bin/agentkit/)
 for the sync tools. Don't hand-edit the agent
@@ -77,20 +79,16 @@ the server README is the detail.
 ## Inventory
 
 The resource list lives in one place: the Inventory tables in
-[`README.md`](README.md) (MCP servers, skills, rules, hooks, plugins and instructions). Tool-level detail lives in each server repo's `README.md`. Don't
+[`README.md`](README.md) (MCP servers, skills, hooks, plugins and instructions). Tool-level detail lives in each server repo's `README.md`. Don't
 copy either here.
 
-## Skills, rules, skill packs, plugins, hooks, instructions
+## Skills, skill packs, plugins, hooks, instructions
 
-Alongside servers, the catalog owns six more kinds:
+Alongside servers, the catalog owns five more kinds:
 
 - **Skills**: `catalog/skills/<name>.toml` (definition) plus
   `catalog/skills/<name>/SKILL.md` (content), symlinked into each listed client's
   skills directory. Never hand-edit a client's skills dir; edit the catalog.
-- **Rules**: `catalog/rules/<name>.toml` (definition) plus Markdown files in
-  `catalog/rules/<name>/`, linked as a folder into `~/.claude/rules/`. Language
-  rules carry `paths:` frontmatter so they load only with matching files. Global
-  Claude Code guidance goes here, not in `~/.claude/CLAUDE.md`.
 - **Skill packs**: `catalog/skillpacks/<name>.toml` with a GitHub `repo`, a branch
   `ref` and `clients`. `mise run sync` copies each pack from a cached git clone;
   `mise run update` (or `mise run skills:update`) refreshes it. Add packs here,
@@ -100,8 +98,7 @@ Alongside servers, the catalog owns six more kinds:
   `plugin = "<name>@<marketplace>"` and a `[marketplace]` block; sync merges
   it into `~/.claude/settings.json` and runs `claude plugin install`. Every
   Claude Code plugin comes in this way, never by hand with
-  `claude plugin install`. Retire one by listing it under `plugins` in
-  `catalog/retired.toml`.
+  `claude plugin install`.
 - **Hooks**: `catalog/hooks/<name>.toml`, merged additively into each listed
   client's hook map (Claude Code, Codex). See
   [`catalog/hooks/example-hook.toml`](catalog/hooks/) for the shape.
@@ -146,23 +143,24 @@ on a mod, clone it and run `claude --plugin-dir <clone>`. Details in
 Configured clients: **Claude Code**, **Claude Desktop**, **Codex** (MCP).
 
 Always use an **absolute path to `uv`** (the mise shim) in GUI apps;
-they don't inherit your shell `PATH`. Replace the command/args with the new
+they don't inherit your shell `PATH`. Those configs don't expand `~`
+either, so write your home folder in place of `<home>`. Replace the command/args with the new
 server's entry point.
 
 Launch commands:
 
 ```sh
 # sharepoint-mcp
-/Users/msetsma/.local/share/mise/shims/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp server.py
+~/.local/share/mise/shims/uv run --directory ~/.dotfiles-agents/vendor/sharepoint-mcp server.py
 
 # teams-browser
-/Users/msetsma/.local/share/mise/shims/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/teams-mcp --extra mcp teams-browser-mcp
+~/.local/share/mise/shims/uv run --directory ~/.dotfiles-agents/vendor/teams-mcp --extra mcp teams-browser-mcp
 
 # notes
-/Users/msetsma/.local/share/mise/shims/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/notes-mcp notes-mcp
+~/.local/share/mise/shims/uv run --directory ~/.dotfiles-agents/vendor/notes-mcp notes-mcp
 
 # entra-mcp (uv-tool binary; see below)
-/Users/msetsma/.local/bin/entra-mcp
+~/.local/bin/entra-mcp
 ```
 
 Each path is a clone of the server's repo; `mise run update` creates it.
@@ -181,7 +179,7 @@ User-scope servers land in `~/.claude.json`.
 
 ```sh
 claude mcp add --scope user sharepoint-mcp -- \
-  /Users/msetsma/.local/share/mise/shims/uv run --directory /Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp server.py
+  ~/.local/share/mise/shims/uv run --directory ~/.dotfiles-agents/vendor/sharepoint-mcp server.py
 claude mcp list
 ```
 
@@ -193,9 +191,9 @@ Include `env.PATH`: the app launches without your shell environment.
 ```json
 "mcpServers": {
   "sharepoint-mcp": {
-    "command": "/Users/msetsma/.local/share/mise/shims/uv",
-    "args": ["run", "--directory", "/Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp", "server.py"],
-    "env": { "PATH": "/Users/msetsma/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
+    "command": "<home>/.local/share/mise/shims/uv",
+    "args": ["run", "--directory", "<home>/.dotfiles-agents/vendor/sharepoint-mcp", "server.py"],
+    "env": { "PATH": "<home>/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
   }
 }
 ```
@@ -206,8 +204,8 @@ Config: `~/.codex/config.toml`.
 
 ```toml
 [mcp_servers.sharepoint-mcp]
-command = "/Users/msetsma/.local/share/mise/shims/uv"
-args = ["run", "--directory", "/Users/msetsma/.dotfiles-agents/vendor/sharepoint-mcp", "server.py"]
+command = "<home>/.local/share/mise/shims/uv"
+args = ["run", "--directory", "<home>/.dotfiles-agents/vendor/sharepoint-mcp", "server.py"]
 ```
 
 ### teams-browser has its own installer
