@@ -169,6 +169,8 @@ Windows bugs, fixed in notes-mcp: `os.kill(pid, 0)` sends Ctrl+C there instead o
 lock could not be renamed away, and contention raised `PermissionError`. Tools also read a note
 before taking the lock and wrote it back after, on every system, which dropped edits made in between;
 they now read under the lock.
+The shared copy also syncs the vault with GitHub (`NOTES_AUTO_SYNC`): before, it pulled only when an
+agent wrote, so a machine where nobody wrote fell behind. A clash shows in `notes_status`.
 
 **qmd.** Nothing served port 8181 on Windows, so each notes search ran the qmd CLI and loaded the
 models again: 27 s and 1.8 GB, against 1-2 s from a warm daemon that idles at under 100 MB.
