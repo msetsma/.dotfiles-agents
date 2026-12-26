@@ -142,11 +142,18 @@ or restart a crashed program promptly, so the task runs `pythonw bin/serve_host.
   and everything the server started.
 - It restarts the server after a crash (1 s, doubling to 30 s). The task also has an every-minute
   trigger, which starts nothing while the host runs and brings the host back if it ended.
+- It moves a log over 5 MB to `<name>.old.log` while the server runs.
 - The job file holds the token. The task's XML does not.
 
 **Launch chain.** `[serve.win32] launch` runs the venv's Python directly. The stdio chain was
 mise shim -> mise -> uv -> exe -> python -> python for each copy. `setup` does the `uv sync` that
 `uv run` used to do, and only when sync (re)starts the server.
+
+**Sync.** Installing disables the task, stops it, updates it and enables it again, also when the
+install fails or is interrupted. A task found disabled counts as a change, so the next sync repairs
+one that a killed sync left off. One `config-sync` runs at a time (`config-sync.lock` in the state
+folder); a second waits. Sync takes any program on the port for the server, so if another
+program holds it, look at the server's log.
 
 **Browser sessions.** obscura has one page and one cookie jar per process, also in its own
 `--http` mode (tested: session A saw session B's page and cookies). So the facade keeps one obscura
@@ -154,11 +161,14 @@ per MCP session, keyed on the session ID. MCP 2026-07-28 dropped sessions, and C
 it: every request then gets a new ID. The facade answers that version with
 `UNSUPPORTED_PROTOCOL_VERSION`, and clients fall back to the handshake with a session ID. Claude
 Code does not say goodbye when it exits, so its obscura stays for up to 10 idle minutes. The saved
-login state (`state.json`) is still one file for all sessions, as it was before.
+login state (`state.json`) is one file for all sessions. Each session writes only the cookies it
+changed, so one does not undo the login of another.
 
 **notes.** It keeps no session state, so any protocol version works. Its vault lock had three
 Windows bugs, fixed in notes-mcp: `os.kill(pid, 0)` sends Ctrl+C there instead of probing, a stale
-lock could not be renamed away, and contention raised `PermissionError`.
+lock could not be renamed away, and contention raised `PermissionError`. Tools also read a note
+before taking the lock and wrote it back after, on every system, which dropped edits made in between;
+they now read under the lock.
 
 **qmd.** Nothing served port 8181 on Windows, so each notes search ran the qmd CLI and loaded the
 models again: 27 s and 1.8 GB, against 1-2 s from a warm daemon that idles at under 100 MB.

@@ -24,6 +24,7 @@ class Server(ThreadingHTTPServer):
         super().__init__(('127.0.0.1', 0), Handler)
         self.live = ''
         self.opened = 0
+        self.silent = False
         self.seen: list[tuple[str, str | None]] = []
 
 
@@ -32,6 +33,9 @@ class Handler(BaseHTTPRequestHandler):
     def _known(self) -> Server:
         assert isinstance(self.server, Server)
         return self.server
+
+    def do_GET(self) -> None:
+        self.send_error(404)
 
     def do_POST(self) -> None:
         message = json.loads(self.rfile.read(int(self.headers['content-length'])))
@@ -45,6 +49,10 @@ class Handler(BaseHTTPRequestHandler):
         elif 'id' not in message:
             self.send_response(202)
             self.send_header('content-length', '0')
+            self.end_headers()
+        elif self._known.silent:
+            self.send_response(200)
+            self.send_header('content-type', 'text/event-stream')
             self.end_headers()
         else:
             self._reply(message, {'session': self._known.live, 'text': 'naïve'})
@@ -98,6 +106,28 @@ def test_restarted_server_gets_a_new_session_unseen_by_the_client(server: Server
     server.live = 'forgotten'
     bridge.handle(_call(2))
     assert [(r['id'], r['result'].get('session')) for r in _replies(out)] == [(1, None), (2, 's2')]
+
+
+def test_stream_that_ends_without_a_reply_is_an_error(server: Server) -> None:
+    bridge, out = _bridge(server.server_port)
+    bridge.handle(HELLO)
+    server.silent = True
+    bridge.handle(_call(2))
+    assert 'without a reply' in _replies(out)[1]['error']['message']
+
+
+def test_idle_client_gets_a_new_session_after_a_restart(server: Server) -> None:
+    bridge, _out = _bridge(server.server_port)
+    bridge.handle(HELLO)
+    server.live = 'forgotten'
+    bridge._stream(bridge._session)
+    assert bridge._session['mcp-session-id'] == server.live == 's2'
+
+
+def test_bad_lines_do_not_end_the_bridge(server: Server) -> None:
+    bridge, out = _bridge(server.server_port)
+    mcp_bridge._run(bridge, iter(['{nope\n', '[1]\n', json.dumps(HELLO) + '\n']))
+    assert [r['id'] for r in _replies(out)] == [1]
 
 
 def test_sessionless_protocol_is_declined_without_asking_the_server(server: Server) -> None:

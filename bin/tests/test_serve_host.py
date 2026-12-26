@@ -76,6 +76,23 @@ def test_second_host_leaves_and_the_server_dies_with_the_first(tmp_path: Path) -
     assert _until(lambda: not _alive(server))
 
 
+def test_large_log_is_moved_aside_while_the_server_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(serve_host, 'LOG_LIMIT', 1000)
+    monkeypatch.setattr(serve_host, 'LOG_CHECK_SECONDS', 0.05)
+    log = tmp_path / 'log.txt'
+    script = "import time\nfor n in range(400): print(f'line {n:04}', flush=True); time.sleep(0.005)"
+    with serve_host.open_log(log) as out:
+        with subprocess.Popen([sys.executable, '-c', script], stdout=out) as proc:
+            assert serve_host._wait(proc, out) == 0
+        serve_host._note(out, 'after')
+    kept = log.read_bytes()
+    assert len(kept) < 3000
+    assert b'\0' not in kept
+    assert b'line 0399' in kept
+    assert kept.rstrip().endswith(b'after')
+    assert (tmp_path / 'log.old.log').stat().st_size >= 1000
+
+
 def test_delay_grows_then_resets_after_a_healthy_run() -> None:
     assert serve_host.next_delay(1.0, 0.1) == 2.0
     assert serve_host.next_delay(30.0, 0.1) == 30.0

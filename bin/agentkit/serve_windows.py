@@ -121,6 +121,12 @@ def _registered(name: str) -> bool:
     return _schtasks('/Query', '/TN', TASK_FOLDER + name).returncode == 0
 
 
+def _enabled(name: str) -> bool:
+    """Whether the task exists and will start at the next logon."""
+    found = _schtasks('/Query', '/TN', TASK_FOLDER + name, '/XML')
+    return found.returncode == 0 and '<Enabled>false</Enabled>' not in found.stdout
+
+
 def _listening(port: int) -> bool:
     try:
         with socket.create_connection(('127.0.0.1', port), timeout=1):
@@ -147,14 +153,17 @@ def _current(job: Job, folder: Path) -> bool:
     return (
         _text(folder / f'{job.name}.json', 'utf-8') == job.spec
         and _text(folder / f'{job.name}.xml', 'utf-16') == job.task
-        and _registered(job.name)
+        and _enabled(job.name)
         and _listening(job.port)
     )
 
 
 def _run_setup(job: Job) -> None:
     for step in job.setup:
-        done = subprocess.run(step, capture_output=True, text=True, check=False)
+        try:
+            done = subprocess.run(step, capture_output=True, text=True, check=False)
+        except OSError as exc:
+            raise SyncError(f'{job.name}: could not run {step[0]}: {exc}') from exc
         if done.returncode != 0:
             raise SyncError(f'{job.name}: {subprocess.list2cmdline(step)} failed: {done.stderr.strip()}')
 
@@ -162,17 +171,21 @@ def _run_setup(job: Job) -> None:
 def _install(job: Job, folder: Path, log_dir: Path) -> None:
     """Stop any running copy, bring the server's own install up to date, and start it."""
     task = TASK_FOLDER + job.name
-    # Disabled first, or the every-minute trigger could start the old copy again meanwhile.
-    _schtasks('/Change', '/TN', task, '/DISABLE')
-    _schtasks('/End', '/TN', task)
     try:
+        _stop(job.name)
         _replace(job, folder)
-    except SyncError:
+    finally:
+        # Whatever went wrong, Ctrl+C included: a disabled task would stay down after a restart too.
         _schtasks('/Change', '/TN', task, '/ENABLE')
-        raise
     _schtasks('/Run', '/TN', task)
     if not _wait(job.port, up=True, seconds=START_SECONDS):
         raise SyncError(f'{job.name}: not answering on port {job.port}; see {log_dir / f"{job.name}.log"}')
+
+
+def _stop(name: str) -> None:
+    # Disabled first, or the every-minute trigger could start the old copy again meanwhile.
+    _schtasks('/Change', '/TN', TASK_FOLDER + name, '/DISABLE')
+    _schtasks('/End', '/TN', TASK_FOLDER + name)
 
 
 def _replace(job: Job, folder: Path) -> None:
@@ -189,7 +202,7 @@ def _replace(job: Job, folder: Path) -> None:
 
 
 def _uninstall(name: str, folder: Path) -> None:
-    _schtasks('/End', '/TN', TASK_FOLDER + name)
+    _stop(name)
     if _registered(name):
         deleted = _schtasks('/Delete', '/F', '/TN', TASK_FOLDER + name)
         if deleted.returncode != 0:
