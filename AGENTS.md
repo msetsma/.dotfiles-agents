@@ -21,8 +21,8 @@ anything it did not write. See [README.md](README.md) for the merge-vs-symlink m
 [`mise.toml`](mise.toml), [`bin/skill_sync.py`](bin/skill_sync.py),
 [`bin/config_sync.py`](bin/config_sync.py), and [`bin/agentkit/`](bin/agentkit/)
 for the sync tools. Don't hand-edit the agent
-config files (`~/.claude.json`, `~/.codex/config.toml`, the Claude Desktop
-config); edit the catalog instead.
+config files (`~/.claude.json`, `~/.codex/config.toml`,
+`~/.gemini/config/mcp_config.json`, the Claude Desktop config); edit the catalog instead.
 
 Tag resources that shouldn't reach every machine: `tags = ["work"]` (work
 accounts), `["macos"]` (macOS-only apps or tools), `["personal"]` (personal
@@ -60,8 +60,8 @@ the server README is the detail.
   on a port. A server that many sessions should share gets a `[serve]` block
   instead: sync runs it once, as a launchd LaunchAgent (`local.mcp.<name>`) on
   macOS or a scheduled task (`\agentkit\<name>`) on Windows, on
-  `127.0.0.1:<port>` over streamable HTTP. Claude Code and Codex connect to the
-  URL. Claude Desktop keeps stdio on macOS and connects through
+  `127.0.0.1:<port>` over streamable HTTP. Claude Code, Codex and Antigravity
+  connect to the URL. Claude Desktop keeps stdio on macOS and connects through
   `bin/mcp_bridge.py` on Windows. `platforms` picks where it is served, and
   Windows needs a `[serve.win32]` table (README "Shared servers"). A server
   with per-session state must keep sessions apart: MCP 2026-07-28 has no
@@ -140,7 +140,7 @@ on a mod, clone it and run `claude --plugin-dir <clone>`. Details in
 > The snippets below are a fallback for a machine without this repo; prefer the
 > catalog.
 
-Configured clients: **Claude Code**, **Claude Desktop**, **Codex** (MCP).
+Configured clients: **Claude Code**, **Claude Desktop**, **Codex**, **Antigravity** (MCP).
 
 Always use an **absolute path to `uv`** (the mise shim) in GUI apps;
 they don't inherit your shell `PATH`. Those configs don't expand `~`

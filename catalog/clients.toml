@@ -105,7 +105,13 @@ agent = "codex"
 [codex.instructions]
 path = "~/.codex/AGENTS.md"
 
-# Antigravity (agy and the IDE) gets skill packs only.
+# Antigravity (agy and the IDE) reads both from ~/.gemini/config.
+[antigravity.mcp]
+path      = "~/.gemini/config/mcp_config.json"
+format    = "json"
+container = ["mcpServers"]
+style     = "antigravity"
+
 [antigravity.skillpacks]
 path  = "~/.gemini/config/skills"
 agent = "antigravity"

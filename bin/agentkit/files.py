@@ -64,9 +64,9 @@ def read_text(path: Path) -> TextFile:
 
 
 def read_json(path: Path) -> JsonFile:
-    """A JSON or JSONC config; a missing file is an empty object."""
+    """A JSON or JSONC config; a missing or blank file is an empty object."""
     found = read_text(path)
-    if not found.exists:
+    if not found.body.strip():
         return JsonFile({}, commented=False, newline='\n')
     try:
         doc = loads_jsonc(found.body)
