@@ -10,7 +10,7 @@ from pathlib import Path
 
 import config_sync
 import pytest
-from agentkit import serve_windows
+from agentkit import one_run, serve_windows
 from agentkit.errors import CatalogError, SyncError
 
 
@@ -41,6 +41,7 @@ class FakeWindows:
         self.running: set[str] = set()
         self.log: list[str] = []
         self.setup_code = 0
+        self.interrupt: type[BaseException] | None = None
 
     def schtasks(self, *args: str) -> subprocess.CompletedProcess[str]:
         verb, name = args[0], next(a for a in args if a.startswith('\\agentkit\\')).rpartition('\\')[2]
@@ -56,10 +57,13 @@ class FakeWindows:
             del self.tasks[name]
         elif verb == '/Change' and known:
             self.tasks[name] = args[-1] == '/ENABLE'
-        return subprocess.CompletedProcess(args, 0 if known else 1, '', '')
+        xml = '' if self.tasks.get(name, True) else '<Settings><Enabled>false</Enabled></Settings>'
+        return subprocess.CompletedProcess(args, 0 if known else 1, xml, '')
 
     def run_setup(self, job: serve_windows.Job) -> None:
         self.log.append('setup')
+        if self.interrupt:
+            raise self.interrupt
         if self.setup_code:
             raise SyncError(f'{job.name}: setup failed')
 
@@ -146,7 +150,7 @@ def test_change_restarts_once_and_stopped_server_is_started(
     (tmp_path / 'catalog/mcp/notes.toml').write_text(NOTES.replace('/vault', '/other'), encoding='utf-8')
     windows.log.clear()
     assert sync() is True
-    assert windows.log == ['/DISABLE', '/End', 'setup', '/Create', '/Run']
+    assert windows.log == ['/DISABLE', '/End', 'setup', '/Create', '/ENABLE', '/Run']
     windows.running.clear()
     assert sync() is True
     assert windows.running == {'notes'}
@@ -160,6 +164,41 @@ def test_failed_setup_puts_the_old_task_back(tmp_path: Path, windows: FakeWindow
         sync()
     assert windows.tasks == {'notes': True}
     assert '/vault' in (tmp_path / 'state/serve/notes.json').read_text(encoding='utf-8')
+
+
+@pytest.mark.parametrize('stopped_by', [KeyboardInterrupt, PermissionError])
+def test_interrupted_sync_leaves_the_task_on(
+    tmp_path: Path, windows: FakeWindows, sync: Callable[..., bool], stopped_by: type[BaseException]
+) -> None:
+    sync()
+    (tmp_path / 'catalog/mcp/notes.toml').write_text(NOTES.replace('/vault', '/other'), encoding='utf-8')
+    windows.interrupt = stopped_by
+    with pytest.raises(stopped_by):
+        sync()
+    assert windows.tasks == {'notes': True}
+
+
+def test_disabled_task_is_put_back_though_its_server_still_runs(
+    windows: FakeWindows, sync: Callable[..., bool]
+) -> None:
+    sync()
+    windows.tasks['notes'] = False
+    assert sync() is True
+    assert windows.tasks == {'notes': True}
+
+
+def test_missing_setup_program_is_a_clear_error() -> None:
+    job = serve_windows.Job('notes', 1, '', '', (('no-such-program-here',),))
+    with pytest.raises(SyncError, match='no-such-program-here'):
+        serve_windows._run_setup(job)
+
+
+def test_second_sync_waits_for_the_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(one_run, 'WAIT_SECONDS', 0.3)
+    with one_run.one_run(tmp_path), pytest.raises(SyncError, match='another sync'), one_run.one_run(tmp_path):
+        pass
+    with one_run.one_run(tmp_path):
+        pass
 
 
 def test_unserving_removes_the_task_and_returns_to_stdio(

@@ -28,6 +28,7 @@ __all__ = ['Bridge', 'main']
 
 CONNECT_SECONDS = 60.0
 RETRY_SECONDS = 1.0
+LONGEST_RETRY_SECONDS = 30.0
 REPLY_SECONDS = 900.0
 STREAM_SECONDS = 3600.0
 INTERNAL_ERROR, METHOD_NOT_FOUND = -32603, -32601
@@ -85,7 +86,7 @@ class Bridge:
         try:
             if method == 'initialize':
                 self._hello = message
-                self._open_session(self._emit)
+                self._session = self._open_session(self._emit)
             else:
                 self._forward(message)
         except (ServerError, SessionLostError, OSError, http.client.HTTPException, ValueError) as exc:
@@ -94,14 +95,24 @@ class Bridge:
 
     def listen(self) -> None:
         """Relay what the server sends unprompted. The open stream also keeps the session alive."""
+        delay = RETRY_SECONDS
         while True:
-            session = self._session
+            session, started = self._session, time.monotonic()
             try:
-                for message in self._send('GET', None, session):
-                    self._emit(message)
+                self._stream(session)
             except (ServerError, SessionLostError, OSError, http.client.HTTPException, ValueError) as exc:
                 log.info('stream ended: %s', exc)
-            time.sleep(RETRY_SECONDS)
+            lasted = time.monotonic() - started
+            delay = RETRY_SECONDS if lasted > LONGEST_RETRY_SECONDS else min(delay * 2, LONGEST_RETRY_SECONDS)
+            time.sleep(delay)
+
+    def _stream(self, session: dict[str, str]) -> None:
+        try:
+            for message in self._send('GET', None, session):
+                self._emit(message)
+        except SessionLostError:
+            # The server restarted while the client was idle.
+            self._reopen(session)
 
     def close(self) -> None:
         """Tell the server the session is over."""
@@ -113,22 +124,28 @@ class Bridge:
     def _forward(self, message: Message) -> None:
         used = self._session
         try:
-            replies = self._send('POST', message, used)
-            for reply in replies:
-                self._emit(reply)
+            self._exchange(message, used)
         except SessionLostError:
             self._reopen(used)
-            for reply in self._send('POST', message, self._session):
-                self._emit(reply)
+            self._exchange(message, self._session)
+
+    def _exchange(self, message: Message, session: dict[str, str]) -> None:
+        answered = False
+        for reply in self._send('POST', message, session):
+            answered |= 'method' not in reply and reply.get('id') == message.get('id')
+            self._emit(reply)
+        if not answered and 'id' in message and 'method' in message:
+            raise ServerError('it closed the connection without a reply')
 
     def _reopen(self, lost: dict[str, str]) -> None:
         with self._session_lock:
             if self._session is not lost:
                 return
-            self._open_session(lambda _reply: None)
-            list(self._send('POST', {'jsonrpc': '2.0', 'method': 'notifications/initialized'}, self._session))
+            opened = self._open_session(lambda _reply: None)
+            list(self._send('POST', {'jsonrpc': '2.0', 'method': 'notifications/initialized'}, opened))
+            self._session = opened  # only now: other threads send as soon as they see it
 
-    def _open_session(self, deliver: Any) -> None:
+    def _open_session(self, deliver: Any) -> dict[str, str]:
         if self._hello is None:
             raise ServerError('the client sent no initialize')
         opened: dict[str, str] = {}
@@ -136,8 +153,8 @@ class Bridge:
             version = reply.get('result', {}).get('protocolVersion')
             if version:
                 opened['mcp-protocol-version'] = version
-            self._session = opened
             deliver(reply)
+        return opened
 
     def _send(
         self,
@@ -190,13 +207,26 @@ class Bridge:
             self._emit({'jsonrpc': '2.0', 'id': message['id'], 'error': {'code': code, 'message': text}})
 
 
+def _parse(line: str) -> Message | None:
+    try:
+        message = json.loads(line)
+    except json.JSONDecodeError:
+        message = None
+    if isinstance(message, dict):
+        return message
+    log.warning('ignored a line that is not one JSON-RPC message')
+    return None
+
+
 def _run(bridge: Bridge, lines: Iterator[str]) -> None:
     listening = False
     pool = ThreadPoolExecutor(max_workers=16)
     for line in lines:
         if not line.strip():
             continue
-        message = json.loads(line)
+        message = _parse(line)
+        if message is None:
+            continue
         if 'id' in message and message.get('method') not in ('initialize', None):
             pool.submit(bridge.handle, message)
             continue

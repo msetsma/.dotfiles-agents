@@ -17,6 +17,7 @@ import logging
 import os
 import sys
 from collections.abc import Callable, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,6 +29,7 @@ from agentkit.hooks import sync_hooks
 from agentkit.instructions import sync_instructions
 from agentkit.marketplace import sync_marketplace
 from agentkit.mcp import sync_mcp
+from agentkit.one_run import one_run
 from agentkit.ownership import Record, load_record
 from agentkit.serve import sync_serve
 from agentkit.serve_windows import sync_serve_windows
@@ -109,13 +111,14 @@ def run(places: Places, *, dry_run: bool, kinds: Sequence[str] | None = None, wi
     source = load_source(places.catalog, places.platform)
     if within is not None:
         _check_within(within, source, places, selected)
-    record = load_record(places.record)
-    if record.pending:
-        log.info('config-sync: the last run was interrupted; finishing it')
-    dirty = False
-    for kind in selected:
-        changed, record = HANDLERS[kind](source, record, places.record, dry_run)
-        dirty |= changed
+    with nullcontext() if dry_run else one_run(places.state):
+        record = load_record(places.record)
+        if record.pending:
+            log.info('config-sync: the last run was interrupted; finishing it')
+        dirty = False
+        for kind in selected:
+            changed, record = HANDLERS[kind](source, record, places.record, dry_run)
+            dirty |= changed
     return dirty
 
 
@@ -124,7 +127,8 @@ def restart_served(places: Places) -> None:
     if places.platform != 'win32':
         raise SyncError('--restart-serve is for Windows; on macOS use `mise run serve:restart`')
     source = load_source(places.catalog, places.platform)
-    sync_serve_windows(source, load_record(places.record), places.record, dry_run=False, restart=True)
+    with one_run(places.state):
+        sync_serve_windows(source, load_record(places.record), places.record, dry_run=False, restart=True)
 
 
 def _guarded(args: argparse.Namespace) -> tuple[str, bool]:

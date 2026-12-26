@@ -10,6 +10,7 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -23,6 +24,7 @@ ERROR_ALREADY_EXISTS = 183
 JOB_EXTENDED_LIMITS = 9
 KILL_ON_JOB_CLOSE = 0x2000
 LOG_LIMIT = 5_000_000
+LOG_CHECK_SECONDS = 15.0
 FIRST_DELAY, LONGEST_DELAY, HEALTHY_AFTER = 1.0, 30.0, 60.0
 
 
@@ -85,6 +87,29 @@ def open_log(path: Path) -> IO[str]:
     return open(path, 'a', encoding='utf-8', buffering=1)
 
 
+def trim_log(out: IO[str]) -> None:
+    """Move the log's newest part aside once it is large. The server runs for weeks, and Windows
+    will not rename a file it has open, so the open file is copied and emptied instead."""
+    size = os.fstat(out.fileno()).st_size
+    if size <= LOG_LIMIT:
+        return
+    path = Path(out.name)
+    with open(path, 'rb') as full, open(path.with_suffix('.old.log'), 'wb') as old:
+        full.seek(size - LOG_LIMIT)
+        shutil.copyfileobj(full, old)
+    # The server writes through a copy of this handle, so it follows the position back to 0.
+    out.seek(0)
+    out.truncate(0)
+
+
+def _wait(proc: subprocess.Popen[bytes], out: IO[str]) -> int:
+    while True:
+        try:
+            return proc.wait(timeout=LOG_CHECK_SECONDS)
+        except subprocess.TimeoutExpired:
+            trim_log(out)
+
+
 def _note(out: IO[str], text: str) -> None:
     out.write(f'{datetime.now().astimezone():%F %T} serve_host: {text}\n')
 
@@ -109,7 +134,7 @@ def keep_running(job: dict[str, Any], out: IO[str]) -> None:
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
         _note(out, f'started pid {proc.pid}')
-        code = proc.wait()
+        code = _wait(proc, out)
         lived = time.monotonic() - started
         if lived >= HEALTHY_AFTER:
             delay = FIRST_DELAY
