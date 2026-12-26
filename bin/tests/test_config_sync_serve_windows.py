@@ -95,7 +95,6 @@ def sync(tmp_path: Path) -> Callable[..., bool]:
         encoding='utf-8',
     )
     (cat / 'paths.toml').write_text('[commands]\nuv = "/shims/uv"\n[vars]\nAGENT_HOME = "/repo"\n', encoding='utf-8')
-    (cat / 'retired.toml').write_text('mcp = []\n', encoding='utf-8')
     (cat / 'local.toml').write_text(LOCAL, encoding='utf-8')
     (cat / 'mcp' / 'notes.toml').write_text(NOTES, encoding='utf-8')
 

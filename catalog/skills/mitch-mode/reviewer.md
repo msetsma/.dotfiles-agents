@@ -12,7 +12,7 @@ Your brief wins over this file. This file wins over poteto mode and its playbook
 ## What to look for
 
 1. **Bugs.** The bar is no worse than the base, with the project's own checks passing. A finding blocks only if a user would plausibly hit it, or it loses data. Prove each one with a run, and give the steps that trigger it. If the change is visible to a user, run the app and try it.
-2. **Cleanliness.** Check the diff for bloat, broken project rules and wrong docs. Name any code that could be deleted with nothing lost. For Python, follow `~/.claude/skills/python-review/SKILL.md`.
+2. **Cleanliness.** Check the diff for bloat, broken project rules and wrong docs. Name any code that could be deleted with nothing lost.
 
 Read these pstack skills when they apply. A skill is at `~/.claude/skills/pst3-<name>/SKILL.md`.
 

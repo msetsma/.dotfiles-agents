@@ -1,6 +1,6 @@
 # Design note: an `obscura-facade` MCP server
 
-**Probed against:** obscura `v0.2.7` (`C:\Users\2015m\.local\obscura\obscura.exe`)
+**Probed against:** obscura `v0.2.7` (`~/.local/obscura/obscura.exe`)
 **Related:** `catalog/mcp/obscura.toml`, `catalog/mcp/playwright.toml`
 
 ---

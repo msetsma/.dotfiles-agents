@@ -134,21 +134,17 @@ def _split_hooks(
     owned_cmds: frozenset[str],
     delisted: Mapping[HookKey, list[dict[str, Any]]],
     recorded: frozenset[str],
-    retired: frozenset[str],
-) -> tuple[dict[str, list[dict[str, Any]]], dict[HookKey, list[dict[str, Any]]], list[str]]:
+) -> tuple[dict[str, list[dict[str, Any]]], dict[HookKey, list[dict[str, Any]]]]:
     kept: dict[str, list[dict[str, Any]]] = {}
     managed: dict[HookKey, list[dict[str, Any]]] = {}
-    retired_labels: list[str] = []
     for event, groups in container.items():
         for group in groups:
             command = _owned_command(event, group, owned_cmds, delisted, recorded)
             if command is not None:
                 managed.setdefault((event, command), []).append(group)
-            elif any(c in retired for c in _group_commands(group)):
-                retired_labels.append(f'retired @ {event}')
             else:
                 kept.setdefault(event, []).append(group)
-    return kept, managed, retired_labels
+    return kept, managed
 
 
 def _deep_get(doc: dict[str, Any], keys: list[str]) -> dict[str, Any]:
@@ -159,7 +155,7 @@ def _deep_get(doc: dict[str, Any], keys: list[str]) -> dict[str, Any]:
 
 
 def _sync_block(
-    block: Block, hooks: tuple[Hook, ...], retired: frozenset[str], record: Record, record_path: Path, *, dry_run: bool
+    block: Block, hooks: tuple[Hook, ...], record: Record, record_path: Path, *, dry_run: bool
 ) -> tuple[bool, Record]:
     style = block.table['style']
     if style not in RENDERERS:
@@ -175,7 +171,7 @@ def _sync_block(
 
     jf = read_json(target)
     container = _deep_get(jf.doc, block.table['container'])
-    kept, managed, retired_labels = _split_hooks(container, owned_cmds, delisted, recorded, retired)
+    kept, managed = _split_hooks(container, owned_cmds, delisted, recorded)
 
     def label(key: HookKey) -> str:
         return f'{names.get(key, key[1])} @ {key[0]}'
@@ -183,7 +179,7 @@ def _sync_block(
     diff = Diff(
         added=tuple(sorted(label(k) for k in desired if k not in managed)),
         changed=tuple(sorted(label(k) for k in desired if k in managed and managed[k] != [desired[k]])),
-        removed=tuple(sorted([label(k) for k in managed if k not in desired] + retired_labels)),
+        removed=tuple(sorted(label(k) for k in managed if k not in desired)),
     )
     log_diff(log, block.client, KIND, target, diff, dry_run=dry_run)
     if jf.commented:
@@ -212,9 +208,8 @@ def _sync_block(
 def sync_hooks(source: Source, record: Record, record_path: Path, *, dry_run: bool) -> tuple[bool, Record]:
     """Sync event hooks for every selected client that declares a ``hooks`` block."""
     hooks = _load(source)
-    retired = frozenset(source.retired('hook_commands'))
     dirty = False
     for block in source.blocks((KIND,)):
-        changed, record = _sync_block(block, hooks, retired, record, record_path, dry_run=dry_run)
+        changed, record = _sync_block(block, hooks, record, record_path, dry_run=dry_run)
         dirty |= changed
     return dirty, record

@@ -39,7 +39,7 @@ When findings come back, fix the blockers and the must-fix items. Fix a nit only
 Do this after the code works and before you open the PR. It replaces `/deslop`, which is not installed. Read the whole diff against the base as a stranger would, then:
 
 1. **Cut bloat.** Remove anything that could go with nothing lost, and reuse what the codebase already has.
-2. **Follow the project.** Match its `AGENTS.md` or `CLAUDE.md`, its linters and the style of the code around the change. For Python, follow the `python-review` skill (`<skills>/python-review/SKILL.md`).
+2. **Follow the project.** Match its `AGENTS.md` or `CLAUDE.md`, its linters and the style of the code around the change.
 3. **Fix the docs.** Search the docs for every name, command, setting and behavior you changed. Fix the ones that belong to your code. List shared docs that are now wrong, with the file and line, for the coordinator.
 4. **Test again**, because the cleanup changed the code. Stay inside your own diff. Report older mess in one line instead of fixing it.
 

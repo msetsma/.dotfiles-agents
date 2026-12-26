@@ -1,3 +1,0 @@
-name        = "common"
-description = "Rules for every project: coding style, Git workflow, API responses, security and testing."
-clients     = ["claude-code"]

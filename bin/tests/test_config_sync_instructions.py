@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,17 +15,10 @@ class Case:
     name: str
     initial: str | None
     items: dict[str, tuple[list[str], str, list[str]]]
-    retired: list[str]
     local: str
 
 
-def _write_catalog(
-    root: Path,
-    *,
-    instructions: dict[str, tuple[list[str], str, list[str]]],
-    retired: Sequence[str] = (),
-    local: str = '',
-) -> Path:
+def _write_catalog(root: Path, *, instructions: dict[str, tuple[list[str], str, list[str]]], local: str = '') -> Path:
     cat = root / 'catalog'
     (cat / 'instructions').mkdir(parents=True, exist_ok=True)
     for name, (clients, text, tags) in instructions.items():
@@ -39,8 +31,6 @@ def _write_catalog(
     target = (root / 'home' / 'CLAUDE.md').as_posix()
     (cat / 'clients.toml').write_text(f'[claude-code.instructions]\npath = "{target}"\n', encoding='utf-8')
     (cat / 'paths.toml').write_text('[vars]\nAGENT_HOME = "~/.dotfiles-agents"\n', encoding='utf-8')
-    retired_toml = ', '.join(f'"{r}"' for r in retired)
-    (cat / 'retired.toml').write_text(f'instructions = [{retired_toml}]\n', encoding='utf-8')
     (cat / 'local.toml').write_text(local, encoding='utf-8')
     return cat
 
@@ -60,24 +50,18 @@ def _norm(path: Path) -> str | None:
     'case',
     [
         Case(
-            'empty',
-            None,
-            {'a': (['claude-code'], '# Rule A\nKeep it clean.\n', [])},
-            [],
-            '[kinds]\ninstructions = false\n',
+            'empty', None, {'a': (['claude-code'], '# Rule A\nKeep it clean.\n', [])}, '[kinds]\ninstructions = false\n'
         ),
         Case(
             'hand-notes',
             'Top note\n\nBottom note\n',
             {'a': (['claude-code'], 'Rule A\n', []), 'b': (['claude-code'], 'Rule B\n', [])},
-            [],
             '[kinds]\ninstructions = false\n',
         ),
         Case(
             'unmanaged-exact-copy',
             '# Rule A\nKeep it clean.\n',
             {'a': (['claude-code'], '# Rule A\nKeep it clean.\n', [])},
-            [],
             '[kinds]\ninstructions = false\n',
         ),
         Case(
@@ -88,18 +72,16 @@ def _norm(path: Path) -> str | None:
                 '<!-- instructions: a -->\nold body\n<!-- dotfiles-agents:end -->\n\nFooter\n'
             ),
             {'a': (['claude-code'], 'new body\n', [])},
-            [],
             '[kinds]\ninstructions = false\n',
         ),
         Case(
-            'partly-removed-and-retired',
+            'partly-removed',
             (
                 'Header\n\n'
                 '<!-- dotfiles-agents:begin (managed by agent-sync; edit catalog/instructions/ instead) -->\n'
                 '<!-- instructions: a, b -->\nA\n\nB\n<!-- dotfiles-agents:end -->\n'
             ),
-            {'a': (['claude-code'], 'A\n', []), 'b': (['claude-code'], 'B\n', [])},
-            ['b'],
+            {'a': (['claude-code'], 'A\n', [])},
             '[kinds]\ninstructions = false\n',
         ),
         Case(
@@ -109,7 +91,6 @@ def _norm(path: Path) -> str | None:
                 '<!-- instructions: a, p -->\nA\n\nP\n<!-- dotfiles-agents:end -->\n'
             ),
             {'a': (['claude-code'], 'A\n', []), 'p': (['claude-code'], 'P\n', ['personal'])},
-            [],
             '[profile]\nexclude_tags = ["personal"]\n[kinds]\ninstructions = false\n',
         ),
         Case(
@@ -119,7 +100,6 @@ def _norm(path: Path) -> str | None:
                 '<!-- instructions: a -->\nA\n<!-- dotfiles-agents:end -->\n'
             ),
             {},
-            [],
             '[kinds]\ninstructions = false\n',
         ),
     ],
@@ -127,7 +107,7 @@ def _norm(path: Path) -> str | None:
 )
 def test_instructions_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: Case) -> None:
     new_root = tmp_path / f'{case.name}-new'
-    new_cat = _write_catalog(new_root, instructions=case.items, retired=case.retired, local=case.local)
+    new_cat = _write_catalog(new_root, instructions=case.items, local=case.local)
     new_target = new_root / 'home' / 'CLAUDE.md'
     if case.initial is not None:
         new_target.parent.mkdir(parents=True, exist_ok=True)

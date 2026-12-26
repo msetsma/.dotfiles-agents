@@ -267,18 +267,12 @@ def _diff_map(existing: Mapping[str, Any], desired: Mapping[str, Any], drop: fro
 
 
 def _sync_json(
-    block: Block,
-    desired: dict[str, dict[str, Any]],
-    retired: frozenset[str],
-    record: Record,
-    record_path: Path,
-    *,
-    dry_run: bool,
+    block: Block, desired: dict[str, dict[str, Any]], record: Record, record_path: Path, *, dry_run: bool
 ) -> tuple[bool, Record]:
     target = block.path
     jf = read_json(target)
     container = _deep_get(jf.doc, block.table['container'])
-    drop = (record.names(target, KIND) - set(desired)) | (retired - set(desired))
+    drop = record.names(target, KIND) - set(desired)
     diff = _diff_map(container, desired, drop)
     log_diff(log, block.client, KIND, target, diff, dry_run=dry_run)
     if jf.commented:
@@ -336,13 +330,7 @@ def _write_codex_entry(tomlkit: ModuleType, entry: MutableMapping[str, Any], srv
 
 
 def _sync_codex(
-    block: Block,
-    desired: dict[str, dict[str, Any]],
-    retired: frozenset[str],
-    record: Record,
-    record_path: Path,
-    *,
-    dry_run: bool,
+    block: Block, desired: dict[str, dict[str, Any]], record: Record, record_path: Path, *, dry_run: bool
 ) -> tuple[bool, Record]:
     try:
         import tomlkit
@@ -361,7 +349,7 @@ def _sync_codex(
         n: s for n, s in desired.items() if not ENV_REF.search(' '.join(s.get('http_headers', {}).values()))
     }
     existing = _read_codex(table, local_desired)
-    drop = (record.names(target, KIND) - set(local_desired)) | (retired - set(local_desired))
+    drop = record.names(target, KIND) - set(local_desired)
     diff = _diff_map(existing, local_desired, drop)
     log_diff(log, block.client, KIND, target, diff, dry_run=dry_run)
     if dry_run:
@@ -386,19 +374,19 @@ def _sync_codex(
 def sync_mcp(source: Source, record: Record, record_path: Path, *, dry_run: bool) -> tuple[bool, Record]:
     """Sync MCP servers for every selected client that declares an ``mcp`` block."""
     servers = load_servers(source)
-    retired = frozenset(source.retired(KIND))
     dirty = False
     for block in source.blocks((KIND,)):
+        table = source.context.expand(block.table)
         desired = {
-            srv.name: _render(srv, block.table, block.client, record_path.parent)
+            srv.name: _render(srv, table, block.client, record_path.parent)
             for srv in servers
             if block.client in srv.clients
         }
         fmt = block.table['format']
         if fmt in ('json', 'jsonc'):
-            changed, record = _sync_json(block, desired, retired, record, record_path, dry_run=dry_run)
+            changed, record = _sync_json(block, desired, record, record_path, dry_run=dry_run)
         elif fmt == 'toml':
-            changed, record = _sync_codex(block, desired, retired, record, record_path, dry_run=dry_run)
+            changed, record = _sync_codex(block, desired, record, record_path, dry_run=dry_run)
         else:
             raise CatalogError(f'[{block.client}] unsupported mcp format {fmt!r}')
         dirty |= changed
