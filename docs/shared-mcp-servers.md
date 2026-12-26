@@ -161,7 +161,8 @@ per MCP session, keyed on the session ID. MCP 2026-07-28 dropped sessions, and C
 it: every request then gets a new ID. The facade answers that version with
 `UNSUPPORTED_PROTOCOL_VERSION`, and clients fall back to the handshake with a session ID. Claude
 Code does not say goodbye when it exits, so its obscura stays for up to 10 idle minutes. The saved
-login state (`state.json`) is still one file for all sessions, as it was before.
+login state (`state.json`) is one file for all sessions. Each session writes only the cookies it
+changed, so one does not undo the login of another.
 
 **notes.** It keeps no session state, so any protocol version works. Its vault lock had three
 Windows bugs, fixed in notes-mcp: `os.kill(pid, 0)` sends Ctrl+C there instead of probing, a stale
