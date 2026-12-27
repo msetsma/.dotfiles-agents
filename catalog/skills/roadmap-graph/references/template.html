@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    line-height: 1.4;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-bottom: 10px;
+    align-items: center;
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch {
+    width: 11px; height: 11px; border-radius: 3px;
+    border: 1.5px solid transparent; display: inline-block;
+  }
+  .swatch.done  { background: color-mix(in srgb, var(--success) 16%, transparent); border-color: var(--success); }
+  .swatch.next  { background: color-mix(in srgb, var(--primary) 18%, transparent); border-color: var(--primary); }
+  .swatch.later { background: color-mix(in srgb, var(--info) 14%, transparent); border-color: var(--info); }
+  .swatch.maybe { background: var(--card); border-color: var(--muted-foreground); border-style: dashed; }
+  .swatch.gated { background: color-mix(in srgb, var(--warning) 12%, transparent); border-color: var(--warning); border-style: dashed; }
+  .graph-wrap { width: 100%; overflow-x: auto; }
+  svg { display: block; width: 100%; max-width: 720px; height: auto; }
+  .col-hdr {
+    font-size: 10px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.06em;
+    fill: var(--muted-foreground);
+  }
+  .node { cursor: pointer; transition: opacity 0.15s ease; }
+  .node rect { rx: 6; ry: 6; stroke-width: 1.4; }
+  .node.done  rect { fill: color-mix(in srgb, var(--success) 12%, var(--card)); stroke: var(--success); }
+  .node.next  rect { fill: color-mix(in srgb, var(--primary) 14%, var(--card)); stroke: var(--primary); stroke-width: 1.8; }
+  .node.later rect { fill: color-mix(in srgb, var(--info) 10%, var(--card)); stroke: var(--info); }
+  .node.maybe rect { fill: var(--card); stroke: var(--muted-foreground); stroke-dasharray: 4 3; }
+  .node.gated rect { fill: color-mix(in srgb, var(--warning) 10%, var(--card)); stroke: var(--warning); stroke-dasharray: 4 3; }
+  .node .nid {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 10.5px; font-weight: 700; fill: var(--foreground);
+  }
+  .node .ntitle { font-size: 10.5px; fill: var(--foreground); }
+  .node .ntag { font-size: 9px; font-weight: 600; fill: var(--muted-foreground); }
+  .node.next  .ntag { fill: var(--primary); }
+  .node.done  .ntag { fill: var(--success); }
+  .node.gated .ntag { fill: var(--warning); }
+  .edge {
+    fill: none; stroke: var(--border); stroke-width: 1.3;
+    transition: opacity 0.15s ease, stroke 0.15s ease, stroke-width 0.15s ease;
+  }
+  .edge.active-chain { stroke: var(--info); stroke-width: 1.6; }
+  .gate-box {
+    fill: color-mix(in srgb, var(--warning) 5%, transparent);
+    stroke: var(--warning); stroke-width: 1; stroke-dasharray: 4 3;
+    rx: 8; ry: 8;
+  }
+  .gate-lbl {
+    font-size: 9px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.05em; fill: var(--warning);
+  }
+  .dimmed { opacity: 0.18; }
+  .edge.hl { stroke: var(--primary); stroke-width: 2.2; opacity: 1; }
+  .hint { font-size: 11px; color: var(--muted-foreground); margin-top: 6px; }
+</style>
+</head>
+<body>
+  <div class="legend" id="legend"></div>
+  <div class="graph-wrap">
+    <svg id="g" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--muted-foreground)" />
+        </marker>
+        <marker id="arr-hl" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--primary)" />
+        </marker>
+        <marker id="arr-info" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--info)" />
+        </marker>
+      </defs>
+      <g id="headers"></g>
+      <g id="gates"></g>
+      <g id="edges"></g>
+      <g id="nodes"></g>
+    </svg>
+  </div>
+  <div class="hint">Hover any item to highlight its upstream prerequisites and downstream impact.</div>
+
+<script>
+// 1. Customize LEGEND (omit unused classes)
+const LEGEND = [
+  { cls: 'done',  label: 'Done prereq' },
+  { cls: 'next',  label: 'Next up (ready)' },
+  { cls: 'later', label: 'Later' },
+  { cls: 'maybe', label: 'Optional / Maybe' },
+  { cls: 'gated', label: 'Externally gated' },
+];
+
+// 2. Customize COLUMNS (x positions inside 720px width)
+const COLUMNS = [
+  { title: 'Done Prereqs',       x: 8 },
+  { title: 'Ready Now',          x: 176 },
+  { title: 'Blocked / Optional', x: 372 },
+  { title: 'Gated',              x: 562 },
+];
+
+// 3. Optional GATES: dashed enclosure boxes around externally gated items
+const GATES = [
+  // { label: 'Gate: External approval', x: 554, y: 120, w: 160, h: 120 },
+];
+
+// 4. Populate NODES: { id, label, tag, cls: 'done'|'next'|'later'|'maybe'|'gated', x, y, w }
+const NODES = [
+  { id: 'P1', label: 'Core schema',   tag: 'Done',  cls: 'done',  x: 8,   y: 30, w: 128 },
+  { id: 'F1', label: 'Feature alpha', tag: 'Next',  cls: 'next',  x: 176, y: 30, w: 152 },
+  { id: 'F2', label: 'Feature beta',  tag: 'Later', cls: 'later', x: 372, y: 30, w: 148 },
+];
+
+// 5. Populate EDGES: [fromId, toId, isActiveUnshippedChain]
+const EDGES = [
+  ['P1', 'F1', false],
+  ['F1', 'F2', true],
+];
+
+const NODE_H = 38;
+const svgNS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('g');
+const maxY = Math.max(120, ...NODES.map(n => n.y + NODE_H), ...GATES.map(g => g.y + g.h)) + 16;
+svg.setAttribute('viewBox', `0 0 720 ${maxY}`);
+
+// Render legend
+const legendEl = document.getElementById('legend');
+LEGEND.forEach(item => {
+  const span = document.createElement('span');
+  span.className = 'legend-item';
+  span.innerHTML = `<span class="swatch ${item.cls}"></span>${item.label}`;
+  legendEl.appendChild(span);
+});
+
+// Render column headers
+const hdrG = document.getElementById('headers');
+COLUMNS.forEach(c => {
+  const t = document.createElementNS(svgNS, 'text');
+  t.setAttribute('class', 'col-hdr');
+  t.setAttribute('x', c.x);
+  t.setAttribute('y', 18);
+  t.textContent = c.title;
+  hdrG.appendChild(t);
+});
+
+// Render gate boxes
+const gatesG = document.getElementById('gates');
+GATES.forEach(gt => {
+  const r = document.createElementNS(svgNS, 'rect');
+  r.setAttribute('class', 'gate-box');
+  r.setAttribute('x', gt.x); r.setAttribute('y', gt.y);
+  r.setAttribute('width', gt.w); r.setAttribute('height', gt.h);
+  gatesG.appendChild(r);
+  const t = document.createElementNS(svgNS, 'text');
+  t.setAttribute('class', 'gate-lbl');
+  t.setAttribute('x', gt.x + 10); t.setAttribute('y', gt.y + 16);
+  t.textContent = gt.label;
+  gatesG.appendChild(t);
+});
+
+// Render edges
+const byId = Object.fromEntries(NODES.map(n => [n.id, n]));
+const edgesG = document.getElementById('edges');
+EDGES.forEach(([from, to, active]) => {
+  const a = byId[from], b = byId[to];
+  if (!a || !b) return;
+  const x1 = a.x + a.w, y1 = a.y + NODE_H / 2;
+  const x2 = b.x - 2,   y2 = b.y + NODE_H / 2;
+  const dx = (x2 - x1 > 220) ? 90 : Math.max(24, (x2 - x1) * 0.45);
+  const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+  const p = document.createElementNS(svgNS, 'path');
+  p.setAttribute('d', d);
+  p.setAttribute('class', 'edge' + (active ? ' active-chain' : ''));
+  p.setAttribute('marker-end', active ? 'url(#arr-info)' : 'url(#arr)');
+  p.dataset.from = from;
+  p.dataset.to = to;
+  edgesG.appendChild(p);
+});
+
+// Render nodes
+const nodesG = document.getElementById('nodes');
+NODES.forEach(n => {
+  const g = document.createElementNS(svgNS, 'g');
+  g.setAttribute('class', `node ${n.cls}`);
+  g.dataset.id = n.id;
+
+  const r = document.createElementNS(svgNS, 'rect');
+  r.setAttribute('x', n.x); r.setAttribute('y', n.y);
+  r.setAttribute('width', n.w); r.setAttribute('height', NODE_H);
+  g.appendChild(r);
+
+  const tid = document.createElementNS(svgNS, 'text');
+  tid.setAttribute('class', 'nid');
+  tid.setAttribute('x', n.x + 8); tid.setAttribute('y', n.y + 15);
+  tid.textContent = n.id;
+  g.appendChild(tid);
+
+  const ttag = document.createElementNS(svgNS, 'text');
+  ttag.setAttribute('class', 'ntag');
+  ttag.setAttribute('x', n.x + n.w - 8); ttag.setAttribute('y', n.y + 15);
+  ttag.setAttribute('text-anchor', 'end');
+  ttag.textContent = n.tag;
+  g.appendChild(ttag);
+
+  const tlbl = document.createElementNS(svgNS, 'text');
+  tlbl.setAttribute('class', 'ntitle');
+  tlbl.setAttribute('x', n.x + 8); tlbl.setAttribute('y', n.y + 30);
+  tlbl.textContent = n.label;
+  g.appendChild(tlbl);
+
+  nodesG.appendChild(g);
+});
+
+// Interactive hover: highlight upstream + downstream chains
+const allNodes = [...document.querySelectorAll('.node')];
+const allEdges = [...document.querySelectorAll('.edge')];
+
+function related(startId) {
+  const keep = new Set([startId]);
+  const up = [startId], dn = [startId];
+  while (up.length) {
+    const cur = up.pop();
+    EDGES.forEach(([f, t]) => { if (t === cur && !keep.has(f)) { keep.add(f); up.push(f); } });
+  }
+  while (dn.length) {
+    const cur = dn.pop();
+    EDGES.forEach(([f, t]) => { if (f === cur && !keep.has(t)) { keep.add(t); dn.push(t); } });
+  }
+  return keep;
+}
+
+allNodes.forEach(el => {
+  el.addEventListener('mouseenter', () => {
+    const keep = related(el.dataset.id);
+    allNodes.forEach(n => n.classList.toggle('dimmed', !keep.has(n.dataset.id)));
+    allEdges.forEach(e => {
+      const hit = keep.has(e.dataset.from) && keep.has(e.dataset.to);
+      e.classList.toggle('dimmed', !hit);
+      e.classList.toggle('hl', hit);
+      if (hit) e.setAttribute('marker-end', 'url(#arr-hl)');
+    });
+  });
+  el.addEventListener('mouseleave', () => {
+    allNodes.forEach(n => n.classList.remove('dimmed'));
+    allEdges.forEach(e => {
+      e.classList.remove('dimmed', 'hl');
+      e.setAttribute('marker-end', e.classList.contains('active-chain') ? 'url(#arr-info)' : 'url(#arr)');
+    });
+  });
+});
+</script>
+</body>
+</html>

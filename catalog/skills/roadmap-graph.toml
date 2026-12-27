@@ -1,0 +1,3 @@
+name        = "roadmap-graph"
+description = "Render an interactive, left-to-right visual dependency graph of remaining work (features, tasks, milestones, or bugs) showing done prerequisites, ready-to-start items, blocked downstream chains, and optional/gated work."
+clients     = ["claude-code"]
