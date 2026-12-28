@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  /* T3 Code sets the first name of each pair. A normal browser uses the second. */
+  .map {
+    --m-ink: var(--foreground, light-dark(#1f2328, #e6e6e6));
+    --m-quiet: var(--muted-foreground, light-dark(#59636e, #9a9a9a));
+    --m-box: var(--card, light-dark(#f6f8fa, #161616));
+    --m-line: var(--border, light-dark(#d1d9e0, #333));
+    --m-out: var(--chart-1, light-dark(#0969da, #4c8dff));
+    --m-in: var(--chart-2, light-dark(#1a7f64, #2dd4bf));
+    color: var(--m-ink); font-family: var(--font-sans, system-ui, sans-serif);
+  }
+  :root { color-scheme: light dark; }
+  .wide { overflow-x: auto; }
+  svg { display: block; width: 100%; height: auto; }
+  .heading { fill: var(--m-quiet); font-size: 12px; }
+  .node { cursor: pointer; outline: none; }
+  .node rect { fill: var(--m-box); stroke: var(--m-line); stroke-width: 1.2; }
+  .node text { fill: var(--m-ink); font-size: 12px; font-weight: 600; text-anchor: middle; }
+  .node .label { fill: var(--m-quiet); font-size: 11px; font-weight: 400; }
+  .node:focus-visible rect { stroke: var(--m-ink); stroke-width: 2.2; }
+  .edge { fill: none; stroke: var(--m-quiet); stroke-width: 1.2; opacity: .65; pointer-events: none; }
+  .edge.side { stroke-dasharray: 4 4; }
+  .edge.out { stroke: var(--m-out); stroke-width: 1.8; opacity: 1; }
+  .edge.in { stroke: var(--m-in); stroke-width: 1.8; opacity: 1; stroke-dasharray: 6 3; }
+  .chosen .node { opacity: .3; }
+  .chosen .node.on { opacity: 1; }
+  .node.out rect { stroke: var(--m-out); stroke-width: 2; }
+  .node.in rect { stroke: var(--m-in); stroke-width: 2; stroke-dasharray: 6 3; }
+  .node.out.in rect { stroke: var(--m-out); stroke-dasharray: none; }
+  .node.me rect { stroke: var(--m-ink); stroke-width: 2.2; }
+  .about { font-size: 14px; line-height: 1.5; margin-top: 12px; overflow-wrap: anywhere; }
+  .about p { margin: 4px 0; }
+  .about b { font-weight: 600; }
+  .key::before { content: ""; display: inline-block; width: 20px; margin-right: 6px; vertical-align: middle; border-top: 2px solid var(--m-out); }
+  .key.in::before { border-top: 2px dashed var(--m-in); }
+</style>
+</head>
+<body>
+<div class="map">
+  <div class="wide"><svg role="group" aria-label="__TITLE__"><defs></defs><g id="edges"></g><g id="nodes"></g></svg></div>
+  <div class="about" id="about" aria-live="polite"></div>
+</div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const { boxes, out, labels } = DATA;
+const below = new Set(DATA.below);
+const svg = document.querySelector("svg");
+const edges = document.getElementById("edges");
+const about = document.getElementById("about");
+const into = Object.fromEntries(Object.keys(boxes).map((name) => [name, Object.keys(out).filter((from) => out[from].includes(name))]));
+
+function draw(tag, attributes, parent, text) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  if (text !== undefined) element.textContent = text;
+  parent.append(element);
+  return element;
+}
+
+/** The path of a line. It leaves and enters at the side that faces the other box. */
+function route(from, to) {
+  const [x, y, w, h] = boxes[from];
+  const [u, v, q, r] = boxes[to];
+  const [cx, cu, my, mv] = [x + w / 2, u + q / 2, y + h / 2, v + r / 2];
+  if (below.has(from) && below.has(to) && y === v) return `M${cx} ${y}C${cx} ${y - 16},${cu} ${v - 16},${cu} ${v - 1}`;
+  if (below.has(from) || below.has(to)) {
+    const bend = below.has(from) && below.has(to) ? 4 : 60;
+    return y < v
+      ? `M${cx} ${y + h}C${cx} ${y + h + bend},${cu} ${v - bend},${cu} ${v - 1}`
+      : `M${cx} ${y}C${cx} ${y - bend},${cu} ${v + r + bend},${cu} ${v + r + 1}`;
+  }
+  if (x === u) {
+    if (Math.abs(y - v) < 60) return y < v ? `M${cx} ${y + h}L${cu} ${v - 1}` : `M${cx} ${y}L${cu} ${v + r + 1}`;
+    // In the first column there is room only on the right.
+    const right = x < 40;
+    const [side, turn, end] = right ? [x + w, x + w + 34, u + q + 1] : [x, x - 34, u - 1];
+    return `M${side} ${my}C${turn} ${my},${turn} ${mv},${end} ${mv}`;
+  }
+  const [start, end] = x < u ? [x + w, u - 1] : [x, u + q + 1];
+  const middle = (start + end) / 2;
+  return `M${start} ${my}C${middle} ${my},${middle} ${mv},${end} ${mv}`;
+}
+
+const line = (from, to, kind, arrow) => draw("path", { class: `edge ${kind}`, d: route(from, to), "marker-end": `url(#${arrow})` }, edges);
+
+function paragraph(...parts) {
+  const element = document.createElement("p");
+  element.append(...parts);
+  about.append(element);
+}
+
+function list(title, kind, names) {
+  const key = document.createElement("b");
+  key.className = `key ${kind}`;
+  key.textContent = `${title}: `;
+  paragraph(key, names.length ? names.join(", ") : "nothing on this map");
+}
+
+function describe(name) {
+  about.replaceChildren();
+  if (!name) {
+    const dashed = DATA.side.length ? " Dashed lines go to a file that only some need." : "";
+    paragraph(`Solid lines are the main path.${dashed} Point at a box to see all its links. Click it to keep them, and click again to let go.`);
+    return;
+  }
+  const title = document.createElement("b");
+  title.textContent = name;
+  paragraph(title, name === kept ? " (kept)" : "");
+  list("Points to", "out", out[name]);
+  list("Named in", "in", into[name]);
+}
+
+const nodes = {};
+let kept = null;
+let focused = null;
+let shown;
+
+function show(name) {
+  if (name === shown) return;
+  shown = name;
+  edges.replaceChildren();
+  svg.classList.toggle("chosen", Boolean(name));
+  for (const node of Object.values(nodes)) node.setAttribute("class", "node");
+  if (name) {
+    for (const from of into[name]) { line(from, name, "in", "arrow-in"); nodes[from].classList.add("in", "on"); }
+    for (const to of out[name]) { line(name, to, "out", "arrow-out"); nodes[to].classList.add("out", "on"); }
+    nodes[name].classList.add("me", "on");
+  } else {
+    for (const [from, to] of DATA.main) line(from, to, "", "arrow");
+    for (const [from, to] of DATA.side) line(from, to, "side", "arrow");
+  }
+  describe(name);
+}
+
+function keep(name) {
+  kept = name;
+  for (const [other, node] of Object.entries(nodes)) node.setAttribute("aria-pressed", other === name);
+  shown = undefined;
+  show(name);
+}
+
+/** The text below has the height of the longest one, so the page does not jump when the mouse moves. */
+function reserve() {
+  about.style.minHeight = "";
+  let most = 0;
+  for (const name of [null, ...Object.keys(boxes)]) {
+    describe(name);
+    most = Math.max(most, about.offsetHeight);
+  }
+  about.style.minHeight = `${most}px`;
+  describe(shown ?? null);
+}
+
+const [width, height] = DATA.size;
+svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+svg.style.minWidth = `${Math.round(width * 0.88)}px`;
+for (const [id, color] of [["arrow", "--m-quiet"], ["arrow-out", "--m-out"], ["arrow-in", "--m-in"]]) {
+  const marker = draw("marker", { id, viewBox: "0 0 8 8", refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, markerUnits: "userSpaceOnUse", orient: "auto" }, svg.querySelector("defs"));
+  draw("path", { d: "M0 0L8 4L0 8z", style: `fill:var(${color})` }, marker);
+}
+for (const [x, y, text] of DATA.headings) draw("text", { x, y, class: "heading" }, svg, text);
+for (const [name, [x, y, w, h]] of Object.entries(boxes)) {
+  const node = draw("g", { class: "node", tabindex: 0, role: "button", "aria-pressed": false, "aria-label": labels[name] ? `${name}, ${labels[name]}` : name }, document.getElementById("nodes"));
+  draw("title", {}, node, name);
+  draw("rect", { x, y, width: w, height: h, rx: 6 }, node);
+  const middle = { x: x + w / 2 };
+  const room = Math.floor((w - 10) / 6.6);
+  const short = name.length > room ? `${name.slice(0, room - 1)}…` : name;
+  draw("text", { ...middle, y: y + (labels[name] ? 17 : 24) }, node, short);
+  if (labels[name]) draw("text", { ...middle, y: y + 32, class: "label" }, node, labels[name]);
+  node.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") show(name); });
+  node.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") show(focused ?? kept); });
+  node.addEventListener("click", () => keep(kept === name ? null : name));
+  node.addEventListener("focus", () => { if (node.matches(":focus-visible")) { focused = name; show(name); } });
+  node.addEventListener("blur", () => { focused = null; show(kept); });
+  node.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); keep(kept === name ? null : name); }
+    if (event.key === "Escape") keep(null);
+  });
+  nodes[name] = node;
+}
+show(null);
+reserve();
+let wide = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== wide) { wide = innerWidth; reserve(); } });
+</script>
+</body>
+</html>
