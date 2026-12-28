@@ -1,6 +1,6 @@
 ---
-name: mitch-mode
-description: "Mitch's working style: parallel worker threads with independent review, plain reports with numbers, lean single-home docs, and doing the work instead of handing it back. Use for Mitch, /mitch-mode, or requests to work in his style."
+name: mstack-mode
+description: "Mitch's working style: parallel worker threads with independent review, plain reports with numbers, lean single-home docs, and doing the work instead of handing it back. Use for Mitch, /mstack-mode, or requests to work in his style."
 disable-model-invocation: true
 ---
 
@@ -77,7 +77,7 @@ Every worker and reviewer thread starts in poteto mode with its role file. Begin
 ```
 /pst3-poteto-mode
 Read <skills>/pst3-poteto-mode/SKILL.md before anything else.
-Then read <skills>/mitch-mode/worker.md and follow it.
+Then read <skills>/mstack-mode/worker.md and follow it.
 ```
 
 A reviewer gets `reviewer.md` in the last line, and an investigator gets `investigator.md`. Do not copy the role file into the brief. Add only what it cannot know:

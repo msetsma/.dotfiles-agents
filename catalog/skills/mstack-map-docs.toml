@@ -1,3 +1,3 @@
-name        = "docs-map"
+name        = "mstack-map-docs"
 description = "Draw an interactive map of how the docs, agent instructions and skills of any repo point to each other, from the real links in the files. Also finds broken links and docs that nothing points to."
 clients     = ["claude-code"]
