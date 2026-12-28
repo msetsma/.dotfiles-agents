@@ -15,7 +15,7 @@ A script reads the real links, so never write a link by hand. You choose only th
 
 `MAP` is `python <this skill's folder>/scripts/docs_map.py` (Python 3.12 or newer, no packages). Put the config and the page in the scratchpad, not in the repo.
 
-**Only one question, such as "what points to X?"** Run `MAP links REPO NAME`. It gives each link with its file and line. Answer from that, and draw nothing.
+**Only one question, such as "what points to X?"** Run `MAP links REPO NAME`. NAME is a file, a skill or a folder, as a name or a path. It gives each link with its file and line. Answer from that, and draw nothing.
 
 ## 1. Scan
 
@@ -24,9 +24,9 @@ A script reads the real links, so never write a link by hand. You choose only th
 It prints each box with what it points to, the broken links, and the docs that nothing points to, and writes a starter config. Look at the boxes:
 
 - **A skill is one box** with all files of its folder. A file that two other skills use gets its own box.
-- **More than 30 files:** whole folders become one box, such as `guide/`. `--most 45` allows more boxes. `--exclude "docs/archive/*"` leaves files out. Give the same options to each command.
+- **More than 30 files:** whole folders become one box, such as `guide/`. `--most 45` allows more boxes. `--exclude "docs/archive/*"` leaves files out. Give `build` the same options as `scan`.
 - A `CLAUDE.md` with only `@AGENTS.md` in it counts as `AGENTS.md`.
-- Ignored files, `node_modules`, `vendor`, and copies in hidden folders are not read.
+- Not read: files that Git ignores, `node_modules`, `vendor`, and hidden folders except those for agents and GitHub, such as `.claude` and `.github`. Without Git, also `dist` and `build`.
 
 ## 2. Edit the config
 
@@ -54,7 +54,7 @@ Never edit the page or its template for one repo. If the drawing itself is wrong
 Do not describe the picture. In a few lines:
 
 - the file that the most others use, and what that means for a change to it
-- broken links, with file and line, and docs that nothing points to. A name in plain words or in code does not count as a link, so check with a search before you call a doc unused
+- broken links, with file and line, and docs that nothing points to. A Markdown link, a file name such as `RULES.md` in text or code, and the name of a skill count as links. Words such as "the rules", a pattern such as `docs/*.md`, and names in code files do not, so search before you call a doc unused. Files that a tool or GitHub opens by itself are not in this list
 - which boxes are whole folders, and what you hid
 
 The map is a picture of now. It does not change with the files. Do not fix links or delete docs unless the user asks.

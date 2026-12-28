@@ -1,7 +1,7 @@
 """Map how the Markdown docs, agent instructions and skills of a repo point to each other.
 
 python docs_map.py scan REPO [--config map.json]     list files, links and problems, and write a starter config
-python docs_map.py links REPO NAME                   every link to and from one file, with its line
+python docs_map.py links REPO NAME                   every link to and from one file, skill or folder, with its line
 python docs_map.py build REPO map.json OUTPUT.html   check the config against the real links, and make the page
 
 Only the standard library. It reads the repo and writes only the config and the page. --exclude GLOB leaves files out.
@@ -16,28 +16,47 @@ import io
 import json
 import posixpath
 import re
+import shutil
 import subprocess
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from urllib.parse import unquote
 
 
 TEMPLATE = Path(__file__).parents[1] / 'references' / 'template.html'
 ENTRY = {'agents.md', 'claude.md', 'gemini.md', 'readme.md'}
 SUFFIXES = ('.md', '.mdx')
-SKIPPED = {'node_modules', 'vendor', 'dist', 'build'}
+SKIPPED = {'node_modules', 'vendor'}
+MADE = {'dist', 'build'}
 HIDDEN = {'.agents', '.claude', '.codex', '.cursor', '.gemini', '.github', '.opencode'}
+# Tools read these by their name in any folder, and GitHub shows the others when they are at the top.
+LOADED = {'agents.md', 'claude.md', 'claude.local.md', 'gemini.md', 'skill.md', 'pull_request_template.md'}
+SHOWN = {'readme.md', 'contributing.md', 'code_of_conduct.md', 'license.md', 'security.md', 'support.md'}
 MOST_NODES = 30
 MOST_IN_COLUMN = 10
 WIDTH, BOX_HEIGHT, PITCH, MARGIN = 728, 40, 54, 8
 MIN_GAP = 56
 
-FENCE = re.compile(r'^( {0,3})(```+|~~~+).*?^ {0,3}\2', re.MULTILINE | re.DOTALL)
-CODE = re.compile(r'(?<!`)`[^`\n]+`(?!`)')
-COMMENT = re.compile(r'<!--.*?-->', re.DOTALL)
-MD_LINK = re.compile(r'\]\(\s*<?([^)\s>]+)|^\s*\[[^\]]+\]:\s*(\S+)', re.MULTILINE)
-PATH = re.compile(r'(?<![\w/:.-])@?((?:[\w.~-]+/|\.{1,2}/)*[\w.-]+\.mdx?)\b(?![\w/])')
+FENCE = (
+    r'^[ \t>]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*(?P<fence>`{3,}(?=[^`\n]*$)|~{3,})[^\n]*$'
+    r'.*?(?:^[ \t>]*(?P=fence)[`~]*[ \t]*$|\Z)'
+)
+COMMENT = r'<!--.*?-->'
+CODE = r'(?<![`\\])(?P<ticks>`+)(?!`)(?P<code>(?:(?!\n[ \t]*\n).)+?)(?<!`)(?P=ticks)(?!`)'
+# One pattern, so that the first one in the text wins: a comment in code is code, and code in a comment is a comment.
+NOT_PROSE = re.compile(f'(?P<block>{FENCE})|(?P<comment>{COMMENT})|{CODE}', re.MULTILINE | re.DOTALL)
+MD_LINK = re.compile(
+    r'(?:\[[^\[\]]*)?\]\(\s*(?:<(?P<a>[^<>\n]*)>|(?P<b>(?:\\.|[^\s()\\]|\((?:\\.|[^\s()\\])*\))+))'
+    r'|^[ >]*\[(?!\^)[^\]\n]+\]:\s*(?:<(?P<c>[^<>\n]*)>|(?P<d>\S+))'
+    r'|\bhref=["\'](?P<e>[^"\'\n]+)["\']',
+    re.MULTILINE,
+)
+URL = re.compile(r'\b[a-z][a-z+.-]*://[^\s<>()"\'`]+', re.IGNORECASE)
+ELSEWHERE = re.compile(r'[a-z][a-z+.-]*:|//', re.IGNORECASE)
+LETTER = r'(?:[\w.~+&%-]|\[[\w.-]+\]|\([\w.-]+\))'
+PATH = re.compile(rf'(?<![\w/:.~+&%@-])@?((?:{LETTER}+/)*{LETTER}+\.mdx?)\b(?!\.?\w|/)')
 POINTER = re.compile(r'\s*@([\w./-]+\.mdx?)\s*')
 
 
@@ -57,6 +76,7 @@ class Repo:
     nodes: dict[str, Node]
     links: dict[tuple[str, str], list[str]]
     broken: list[str] = field(default_factory=list)
+    lonely: list[str] = field(default_factory=list)
 
     def named(self) -> dict[str, Node]:
         return {node.name: node for node in self.nodes.values()}
@@ -77,19 +97,31 @@ class ConfigError(Exception):
 
 def markdown_files(root: Path, exclude: list[str]) -> dict[str, str]:
     """Every Markdown file that Git does not ignore, with its text. Without Git, every one."""
-    command = ['git', '-C', str(root), 'ls-files', '-z', '--cached', '--others', '--exclude-standard']
-    listed = subprocess.run(command, capture_output=True, check=False)
-    if listed.returncode == 0:
-        paths = [name for name in listed.stdout.decode('utf-8').split('\0') if name]
-    else:
-        paths = [path.relative_to(root).as_posix() for path in root.rglob('*') if path.is_file()]
     texts = {}
-    for path in sorted(set(paths)):
+    for path in sorted(git_files(root) or walked_files(root)):
         skipped = any(unread(part) for part in path.split('/')[:-1])
         skipped = skipped or any(fnmatch.fnmatch(path, glob) for glob in exclude)
         if path.lower().endswith(SUFFIXES) and not skipped and (root / path).is_file():
-            texts[path] = (root / path).read_text('utf-8', 'replace')
+            texts[path] = (root / path).read_text('utf-8-sig', 'replace')
     return texts
+
+
+def git_files(root: Path) -> set[str]:
+    git = shutil.which('git')
+    if not git:
+        return set()
+    command = [git, '-C', str(root), 'ls-files', '-z', '--cached', '--others', '--exclude-standard']
+    listed = subprocess.run(command, capture_output=True, check=False)
+    return {name for name in listed.stdout.decode('utf-8', 'replace').split('\0') if name}
+
+
+def walked_files(root: Path) -> set[str]:
+    """Without Git nothing says what is made by a tool, so the usual folders for that are left out."""
+    found = set()
+    for folder, inside, names in root.walk():
+        inside[:] = [name for name in inside if name not in MADE and not unread(name)]
+        found |= {(folder / name).relative_to(root).as_posix() for name in names}
+    return found
 
 
 def unread(folder: str) -> bool:
@@ -104,21 +136,34 @@ def by_last_part(files: dict[str, str]) -> dict[str, list[str]]:
     return found
 
 
-def blank(match: re.Match[str]) -> str:
-    """Take text out, but keep the line numbers."""
-    return '\n' * match.group().count('\n')
+def blank(text: str) -> str:
+    """Spaces in place of the text, so that every other letter keeps its place and its line."""
+    return re.sub(r'[^\n]', ' ', text)
+
+
+def line_of(text: str, place: int) -> int:
+    return text.count('\n', 0, place) + 1
 
 
 def resolve(target: str, source: str, files: dict[str, str], last: dict[str, list[str]]) -> str | None:
-    """The file that a path means: from the file itself, from the root, or the only one that ends with it."""
-    target = target.split('#')[0].split('?')[0]
-    for base in (posixpath.dirname(source), ''):
-        path = posixpath.normpath(posixpath.join(base, target))
-        if path in files:
-            return path
-    same_end = '/' + target.removeprefix('./')
-    ends = [path for path in last.get(posixpath.basename(target), []) if path.endswith(same_end)]
-    return ends[0] if len(ends) == 1 else None
+    """The file that a name in a text means: from the file itself, from the root, or the only one that ends with it."""
+    for name in (target, unquote(target)):
+        for base in (posixpath.dirname(source), ''):
+            path = posixpath.normpath(posixpath.join(base, name))
+            if path in files:
+                return path
+        same_end = '/' + name.removeprefix('./')
+        ends = [path for path in last.get(posixpath.basename(name), []) if path.endswith(same_end)]
+        if len(ends) == 1:
+            return ends[0]
+    return None
+
+
+def linked_paths(target: str, source: str) -> list[str]:
+    """The paths that the target of a Markdown link can mean. It is an address, so it is never guessed."""
+    plain = html.unescape(re.sub(r'\\([^\w\s])', r'\1', target)).split('#')[0].split('?')[0]
+    base = '' if plain.startswith('/') else posixpath.dirname(source)
+    return [posixpath.normpath(posixpath.join(base, name.lstrip('/'))) for name in (unquote(plain), plain) if name]
 
 
 # Links ----------------------------------------------------------------------------------------------------------------
@@ -128,49 +173,81 @@ def file_links(root: Path, files: dict[str, str]) -> tuple[list[tuple[str, str, 
     """Links between files as (source, target, line), and the Markdown links that go nowhere."""
     links, broken, last = [], [], by_last_part(files)
     for source, raw in files.items():
-        text = COMMENT.sub(blank, raw)
-        for match in PATH.finditer(text):
+        found, gone, names = markdown_links(root, source, files)
+        broken += gone
+        for match in NOT_PROSE.finditer(raw):
+            # A path with a space in it can only be told from the words around it when it is alone in code.
+            whole = (match['code'] or '').strip()
+            target = resolve(whole, source, files, last) if ' ' in whole else None
+            if target:
+                found.append((target, match.start()))
+                names = names[: match.start()] + blank(match.group()) + names[match.end() :]
+        for match in PATH.finditer(names):
             target = resolve(match.group(1), source, files, last)
-            if target and target != source:
-                links.append((source, target, text.count('\n', 0, match.start()) + 1))
-        prose = CODE.sub('``', FENCE.sub(blank, text))
-        for match in MD_LINK.finditer(prose):
-            target = (match.group(1) or match.group(2)).split('#')[0].split('?')[0]
-            line = prose.count('\n', 0, match.start(1) if match.group(1) else match.start(2)) + 1
-            if not target.lower().endswith(SUFFIXES) or re.match(r'[a-z][a-z+.-]*:|//|/', target, re.IGNORECASE):
-                continue
-            path = posixpath.normpath(posixpath.join(posixpath.dirname(source), target))
-            if not (root / path).exists():
-                broken.append(f'{source}:{line} -> {target}')
+            if target:
+                found.append((target, match.start()))
+        links += [(source, target, line_of(raw, place)) for target, place in found if target != source]
     return links, broken
 
 
+def without_comments(raw: str) -> str:
+    return NOT_PROSE.sub(lambda match: blank(match.group()) if match['comment'] else match.group(), raw)
+
+
+def markdown_links(root: Path, source: str, files: dict[str, str]) -> tuple[list[tuple[str, int]], list[str], str]:
+    """The [text](path) links as (target, place), the broken ones, and the text that is left to look for names."""
+    raw = files[source]
+    prose = NOT_PROSE.sub(lambda match: blank(match.group()), raw)
+    rest = without_comments(raw)
+    found, broken = [], []
+    for match in MD_LINK.finditer(prose):
+        kind = match.lastgroup or 'a'
+        target, place = match[kind], match.start(kind)
+        if ELSEWHERE.match(target) or target.startswith('#'):
+            continue
+        paths = linked_paths(target, source)
+        paths += [posixpath.normpath(f'{path}/README.md') for path in paths]
+        real = next((path for path in paths if path in files), None)
+        if real:
+            found.append((real, place))
+        elif not any(path.lower().endswith(SUFFIXES) for path in paths[: len(paths) // 2]):
+            continue
+        elif not target.startswith('/') and not any((root / path).exists() for path in paths):
+            broken.append(f'{source}:{line_of(prose, place)} -> {target}')
+        rest = rest[: match.start()] + blank(match.group()) + rest[match.end() :]
+    return found, broken, URL.sub(lambda match: blank(match.group()), rest)
+
+
 def skill_pattern(name: str) -> re.Pattern[str]:
-    """How a text names a skill. A name of one word, such as "run", counts only as code, a command or a folder."""
+    """How a text names a skill. A name of one word, such as "run", counts only as code, a command or a folder.
+
+    A path to a Markdown file of the skill does not count here: that is a link to the file.
+    """
     word = re.escape(name)
     end = r'(?![\w-]|/\w|\.\w)'
+    inside = rf'(?<=skills/){word}/(?!{LETTER}*(?:/{LETTER}+)*\.mdx?\b)'
     if '-' in name:
-        return re.compile(rf'(?<![\w-]){word}{end}')
-    return re.compile(rf'(?<=`){word}(?=`)|(?<=`/){word}{end}|(?<=skills/){word}{end}')
+        return re.compile(rf'(?<![\w-]){word}{end}|{inside}')
+    return re.compile(rf'(?<=`){word}(?=`)|(?<=`/){word}{end}|(?<=skills/){word}{end}|{inside}')
 
 
 def skill_links(files: dict[str, str], skills: dict[str, str]) -> list[tuple[str, str, int]]:
-    """Texts that name a skill, as links to its SKILL.md. Of two skills with one name, only a neighbor counts."""
+    """Texts that name a skill, as links to its SKILL.md. Of two skills with one name, the path or a neighbor counts."""
     links = []
     by_name = defaultdict(list)
     for folder in skills:
         by_name[posixpath.basename(folder)].append(folder)
-    for name, folders in by_name.items():
-        pattern = skill_pattern(name)
-        for source, raw in files.items():
+    patterns = {name: skill_pattern(name) for name in by_name}
+    for source, raw in files.items():
+        text = URL.sub(lambda match: blank(match.group()), without_comments(raw))
+        for name, folders in by_name.items():
             near = [folder for folder in folders if source.startswith(posixpath.dirname(folder) + '/')]
-            chosen = folders if len(folders) == 1 else near
-            if len(chosen) != 1 or source.startswith(chosen[0] + '/'):
-                continue
-            text = COMMENT.sub(blank, raw)
-            links += [
-                (source, skills[chosen[0]], text.count('\n', 0, match.start()) + 1) for match in pattern.finditer(text)
-            ]
+            for match in patterns[name].finditer(text):
+                before = text[: match.start()]
+                exact = [folder for folder in folders if before.endswith(folder.removesuffix(name)) and folder != name]
+                chosen = [max(exact, key=len)] if exact else folders if len(folders) == 1 else near
+                if len(chosen) == 1 and not source.startswith(chosen[0] + '/'):
+                    links.append((source, skills[chosen[0]], line_of(text, match.start())))
     return links
 
 
@@ -251,10 +328,18 @@ def with_names(nodes: dict[str, Node]) -> dict[str, Node]:
     return named
 
 
-def read_repo(root: Path, exclude: list[str], most: int = MOST_NODES) -> Repo:
-    files = markdown_files(root, exclude)
+def read_links(root: Path, files: dict[str, str]) -> tuple[list[tuple[str, str, int]], list[str]]:
+    """All links. One to a file that only stands for another, such as CLAUDE.md, goes to that other file."""
     links, broken = file_links(root, files)
     links += skill_links(files, skill_folders(files))
+    real = pointers(files)
+    links = [(source, real.get(target, target), line) for source, target, line in links]
+    return [link for link in links if link[0] != link[1]], broken
+
+
+def read_repo(root: Path, exclude: list[str], most: int = MOST_NODES) -> Repo:
+    files = markdown_files(root, exclude)
+    links, broken = read_links(root, files)
     nodes = with_names(fold(make_nodes(files, links), most))
     owner = {path: key for key, node in nodes.items() for path in node.files}
     owner |= {path: owner[target] for path, target in pointers(files).items()}
@@ -263,13 +348,43 @@ def read_repo(root: Path, exclude: list[str], most: int = MOST_NODES) -> Repo:
         a, b = owner[source], owner[target]
         if a != b:
             between[a, b].add((source, line))
-    return Repo(nodes, {pair: [f'{f}:{n}' for f, n in sorted(where)] for pair, where in between.items()}, broken)
+    return Repo(nodes, as_text(between), broken, lonely(files, links))
 
 
-def lonely(repo: Repo) -> list[str]:
-    """Docs that nothing points to. An agent finds a skill by its description, and a person opens the entry files."""
-    targets = {target for _, target in repo.links}
-    return sorted(n.name for n in repo.nodes.values() if n.kind in {'doc', 'shared'} and n.key not in targets)
+def as_text[Key](places: dict[Key, set[tuple[str, int]]]) -> dict[Key, list[str]]:
+    return {key: [f'{file}:{line}' for file, line in sorted(where)] for key, where in places.items()}
+
+
+def lonely(files: dict[str, str], links: list[tuple[str, str, int]]) -> list[str]:
+    """Files that no other file points to, except those that a tool or GitHub opens by itself."""
+    targets, skills = {target for _, target, _ in links}, skill_folders(files)
+    return [path for path in files if path not in targets and not opened_by_itself(path, skills)]
+
+
+def opened_by_itself(path: str, skills: dict[str, str]) -> bool:
+    """Instructions, skills, and the commands, rules and templates in a folder such as .claude or .github."""
+    *folders, name = path.lower().split('/')
+    if name in LOADED or (not folders and name in SHOWN):
+        return True
+    return not HIDDEN.isdisjoint(folders) and folder_of(path, skills) is None
+
+
+def named_files(name: str, root: Path, files: dict[str, str]) -> set[str]:
+    """The file, skill or folder that a person means, as its files."""
+    name = Path(name).as_posix() if Path(name).is_absolute() else name.replace('\\', '/')
+    name = name.removeprefix(root.as_posix() + '/').removeprefix('./').rstrip('/')
+    if name in files:
+        return {pointers(files).get(name, name)}
+    folders = {parent.as_posix() for path in files for parent in Path(path).parents} - {'.'}
+    if name in folders:
+        return {path for path in files if path.startswith(name + '/')}
+    skills = [folder for folder in skill_folders(files) if posixpath.basename(folder) == name]
+    found = skills or [path for path in sorted({*files, *folders}) if path.endswith('/' + name)]
+    if not found:
+        raise ConfigError(f'No Markdown file, skill or folder here has the name "{name}"')
+    if len(found) > 1:
+        raise ConfigError(f'"{name}" can be one of these, so give the path: {", ".join(found)}')
+    return named_files(found[0], root, files)
 
 
 # Config ---------------------------------------------------------------------------------------------------------------
@@ -307,14 +422,17 @@ def check(config: dict, repo: Repo) -> None:
     wrong += [f'"{name}" is not a box of this repo' for name in {*every, *config['labels']} if name not in known]
     wrong += [f'"{name}" is there {n} times' for name, n in Counter(every).items() if n > 1]
     wrong += [f'"{name}" has no place. Put it in a column, below, or in hide' for name in known if name not in every]
-    lines = [tuple(pair) for pair in config['main'] + config['side']]
-    for a, b in lines:
+    for line in config['main'] + config['side']:
+        if len(line) != 2:
+            wrong.append(f'A line needs two names, and this one is {line}')
+            continue
+        a, b = line
         if a in known and b not in out[a]:
             wrong.append(f'"{a}" does not point to "{b}", so do not draw that line')
         if a not in placed or b not in placed:
             wrong.append(f'The line from "{a}" to "{b}" needs both boxes on the map')
-    if not config['columns']:
-        wrong.append('There must be at least one column')
+    if not any(column['files'] for column in config['columns']):
+        wrong.append('There must be at least one column with a box in it')
     if wrong:
         raise ConfigError('\n'.join(sorted(set(wrong))))
 
@@ -368,7 +486,8 @@ def page(config: dict, repo: Repo) -> str:
         'size': [width, height],
     }
     block = json.dumps(data, ensure_ascii=False).replace('<', '\\u003c')
-    return TEMPLATE.read_text('utf-8').replace('__TITLE__', html.escape(config['title'])).replace('__DATA__', block)
+    parts = {'__TITLE__': html.escape(config['title']), '__DATA__': block}
+    return re.sub('__TITLE__|__DATA__', lambda match: parts[match.group()], TEMPLATE.read_text('utf-8'))
 
 
 # Commands -------------------------------------------------------------------------------------------------------------
@@ -390,19 +509,21 @@ def scan(args: argparse.Namespace) -> dict:
         },
         'links': len(repo.links),
         'broken_links': repo.broken,
-        'nothing_points_to': lonely(repo),
+        'nothing_points_to': repo.lonely,
     }
 
 
 def links_of(args: argparse.Namespace) -> dict:
-    repo = read_repo(args.repo, args.exclude, args.most)
-    node = repo.named().get(args.name)
-    if not node:
-        raise ConfigError(f'"{args.name}" is not a box. There are: {", ".join(sorted(repo.named()))}')
-    return {
-        'points_to': {repo.nodes[b].name: where for (a, b), where in repo.links.items() if a == node.key},
-        'named_in': {repo.nodes[a].name: where for (a, b), where in repo.links.items() if b == node.key},
-    }
+    """The links of single files, so nothing is folded and each file has its path."""
+    files = markdown_files(args.repo, args.exclude)
+    chosen = named_files(args.name, args.repo, files)
+    out, into = defaultdict(set), defaultdict(set)
+    for source, target, line in read_links(args.repo, files)[0]:
+        if source in chosen and target not in chosen:
+            out[target].add((source, line))
+        if target in chosen and source not in chosen:
+            into[source].add((source, line))
+    return {'files': sorted(chosen), 'points_to': as_text(out), 'named_in': as_text(into)}
 
 
 def build(args: argparse.Namespace) -> dict:
@@ -421,7 +542,8 @@ def parser() -> argparse.ArgumentParser:
         command.set_defaults(run=run)
         command.add_argument('repo', type=lambda text: Path(text).resolve())
         command.add_argument('--exclude', action='append', default=[], metavar='GLOB')
-        command.add_argument('--most', type=int, default=MOST_NODES, help='fold folders above this number of boxes')
+        if name != 'links':
+            command.add_argument('--most', type=int, default=MOST_NODES, help='fold folders above this number of boxes')
         if name == 'scan':
             command.add_argument('--config', type=Path, help='write a starter config here')
             command.add_argument('--force', action='store_true', help='replace a config that is there')

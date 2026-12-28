@@ -119,6 +119,7 @@ function describe(name) {
 
 const nodes = {};
 let kept = null;
+let focused = null;
 let shown;
 
 function show(name) {
@@ -175,10 +176,10 @@ for (const [name, [x, y, w, h]] of Object.entries(boxes)) {
   draw("text", { ...middle, y: y + (labels[name] ? 17 : 24) }, node, short);
   if (labels[name]) draw("text", { ...middle, y: y + 32, class: "label" }, node, labels[name]);
   node.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") show(name); });
-  node.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") show(kept); });
+  node.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") show(focused ?? kept); });
   node.addEventListener("click", () => keep(kept === name ? null : name));
-  node.addEventListener("focus", () => { if (node.matches(":focus-visible")) show(name); });
-  node.addEventListener("blur", () => show(kept));
+  node.addEventListener("focus", () => { if (node.matches(":focus-visible")) { focused = name; show(name); } });
+  node.addEventListener("blur", () => { focused = null; show(kept); });
   node.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); keep(kept === name ? null : name); }
     if (event.key === "Escape") keep(null);
