@@ -303,6 +303,7 @@ Short command names like `uv`, `npx` and `entra-mcp` are looked up in
 | `mitch-mode` | Claude Code | | My working style for T3 Code rounds: a visible thread for each big piece of work, subagents inside it where they help, investigators, independent reviewers, status icons in thread titles, plain reports, and a lighter path for small jobs. Type `/mitch-mode`. Needs the `pstack-t3` pack |
 | `t3-project-icons` | Claude Code | | Makes small square icons for T3 Code projects on this and linked machines. Asks about repos, style, model and previews, and can add the icon to `README.md` |
 | `roadmap-graph` | Claude Code | | Renders an interactive, left-to-right visual dependency graph of remaining work (features, tasks, milestones, or bugs) showing done prerequisites, ready-to-start items, blocked downstream chains, and optional/gated work |
+| `docs-map` | Claude Code | | Draws an interactive map of how the docs, agent instructions and skills of any repo point to each other, from the real links in the files. Hover a box to see its links. Also finds broken links and docs that nothing points to |
 
 ### Skill packs
 
