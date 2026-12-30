@@ -1,12 +1,12 @@
 ---
-name: docs-map
+name: mstack-map-docs
 description: >-
   Draw an interactive map of how the docs, agent instructions (AGENTS.md, CLAUDE.md) and
   skills of a repo point to each other: hover a box to see every file it points to and
   every file that names it. Also finds broken links and docs that nothing points to. Use
   when the user asks to map or diagram the docs or skills, how files are linked or
   referenced, what points to a file, or whether a doc is still used. Not for code imports,
-  and not for planned work (use roadmap-graph).
+  and not for planned work (use mstack-map-roadmap).
 ---
 
 # Docs map

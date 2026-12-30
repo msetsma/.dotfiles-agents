@@ -1,5 +1,5 @@
 ---
-name: roadmap-graph
+name: mstack-map-roadmap
 description: >-
   Render an interactive, left-to-right visual dependency graph of remaining work
   (features, tasks, milestones, or bugs) showing shipped prerequisites, ready-to-start
