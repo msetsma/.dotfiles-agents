@@ -11,3 +11,8 @@ url = "https://mcp.context7.com/mcp"
 
 [package]
 manager = "remote"
+
+# Claude Code would load both tools in full at every session start. This makes
+# them load on demand, like every other server.
+[extra.claude-code]
+alwaysLoad = false
