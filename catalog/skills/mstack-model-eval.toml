@@ -1,0 +1,3 @@
+name        = "mstack-model-eval"
+description = "Compare LLMs or their settings on the user's own work: a scored, costed trial against the current setup, or outputs side by side. Finds the levers the environment offers, plans, runs, captures and reports."
+clients     = ["claude-code"]

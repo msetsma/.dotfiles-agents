@@ -305,6 +305,7 @@ Short command names like `uv`, `npx` and `entra-mcp` are looked up in
 | `mstack-map-roadmap` | Claude Code | | Renders an interactive, left-to-right visual dependency graph of remaining work (features, tasks, milestones, or bugs) showing done prerequisites, ready-to-start items, blocked downstream chains, and optional/gated work |
 | `mstack-map-docs` | Claude Code | | Draws an interactive map of how the docs, agent instructions and skills of any repo point to each other, from the real links in the files. Hover a box to see its links. Also finds broken links and docs that nothing points to |
 | `mstack-plain-language` | Claude Code | | Writes, rewrites or reviews a document in plain language, so its readers can find what they need, understand it and use it. Rewrites keep the original meaning, and gaps and ambiguities are flagged, not guessed |
+| `mstack-model-eval` | Claude Code | | Compares LLMs, or settings of one LLM, on my own work: a scored and costed trial against the current setup, or outputs side by side. Finds the models and settings the environment can reach, agrees what matters, plans, stops for approval before paid calls, then runs, captures and reports. Never changes a default model |
 
 ### Skill packs
 
