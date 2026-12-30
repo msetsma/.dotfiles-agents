@@ -1,8 +1,8 @@
-/mitch-mode
+/mstack-mode
 
 Every line is optional. A line you delete falls back to the defaults under "Start a round".
 
-You are the coordinator for this round. Follow the mitch-mode skill, and its `round.md` if there is more than one lane.
+You are the coordinator for this round. Follow the mstack-mode skill, and its `round.md` if there is more than one lane.
 
 Round name: <short name>
 Work: <one line per lane: what to fix or build, and how you will know it worked>

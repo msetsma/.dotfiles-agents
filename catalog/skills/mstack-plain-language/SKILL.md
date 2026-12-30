@@ -1,5 +1,5 @@
 ---
-name: plain-language
+name: mstack-plain-language
 description: >-
   Write, rewrite or review a document in plain language, so its intended readers can find
   what they need, understand it and use it. Covers letters, emails, policies, instructions,
