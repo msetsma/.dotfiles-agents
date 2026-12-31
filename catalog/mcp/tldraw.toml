@@ -1,0 +1,13 @@
+name        = "tldraw"
+description = "tldraw: read, screenshot and draw on my tldraw.com boards. Signs in with OAuth, once per client."
+kind        = "remote"
+origin      = "external"
+clients     = ["claude-code", "codex", "antigravity"]
+
+# Hosted by tldraw, so every session shares it and nothing runs locally. An
+# agent in a terminal or T3 Code works on the board open in my browser.
+[remote]
+url = "https://mcp.tldraw.com/mcp"
+
+[package]
+manager = "remote"

@@ -288,6 +288,7 @@ Short command names like `uv`, `npx` and `entra-mcp` are looked up in
 | `azure-devops`                               | external | `npx @azure-devops/mcp@latest ${ADO_ORG} -a azcli`                      | Claude Code, Claude Desktop        |      |
 | `github`                                     | external | remote `api.githubcopilot.com/mcp/`                                     | Claude Code                        |      |
 | `context7`                                   | external | remote `mcp.context7.com/mcp`                                           | Claude Code, Codex, Antigravity |      |
+| `tldraw`                                     | external | remote `mcp.tldraw.com/mcp` (OAuth sign-in)                             | Claude Code, Codex, Antigravity |      |
 | `argus`                                      | external | `C:\Program Files\Argus\argus.exe --mcp` (Windows app), shared through [`bin/mcp_share.py`](bin/mcp_share.py) | Claude Code, Claude Desktop, Codex, Antigravity | 8105 (Windows) |
 | `qmd`                                        | external | `qmd mcp` (mise)                                                        | none: `notes` searches through it            | 8181 (Windows) |
 
