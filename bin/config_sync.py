@@ -33,6 +33,7 @@ from agentkit.one_run import one_run
 from agentkit.ownership import Record, load_record
 from agentkit.serve import sync_serve
 from agentkit.serve_windows import sync_serve_windows
+from agentkit.settings import sync_settings
 from agentkit.source import Source, load_source
 
 
@@ -63,11 +64,16 @@ def _run_marketplace(source: Source, record: Record, record_path: Path, dry_run:
     return sync_marketplace(source, record, record_path, dry_run=dry_run)
 
 
+def _run_settings(source: Source, record: Record, record_path: Path, dry_run: bool) -> tuple[bool, Record]:
+    return sync_settings(source, record, record_path, dry_run=dry_run)
+
+
 HANDLERS: dict[str, Handler] = {
     'serve': _run_serve,
     'instructions': _run_instructions,
     'mcp': _run_mcp,
     'hooks': _run_hooks,
+    'settings': _run_settings,
     'marketplace': _run_marketplace,
 }
 KINDS: tuple[str, ...] = tuple(HANDLERS)

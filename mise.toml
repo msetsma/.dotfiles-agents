@@ -1,9 +1,9 @@
 # Tasks for the small Python tools that manage ~/.dotfiles-agents:
 #   - bin/skill_sync.py    (skills, rules, skillpacks)
-#   - bin/config_sync.py   (serve, instructions, mcp, hooks, marketplace)
+#   - bin/config_sync.py   (serve, instructions, mcp, hooks, settings, marketplace)
 #   - bin/agent_update.py  (npm, uv, git vendor repos, databricks)
 [tasks.check]
-description = "Dry run of all sync targets (skills, rules, skillpacks, serve, instructions, mcp, hooks, marketplace)"
+description = "Dry run of all sync targets (skills, rules, skillpacks, serve, instructions, mcp, hooks, settings, marketplace)"
 depends = ["skills:check", "config:check"]
 
 [tasks.sync]
@@ -46,11 +46,11 @@ description = "skill-sync: fetch each skill pack's branch again, then apply"
 run = "uv run --quiet --python 3.14 bin/skill_sync.py --update"
 
 [tasks."config:check"]
-description = "config-sync dry run: serve, instructions, mcp, hooks and marketplace plugins"
+description = "config-sync dry run: serve, instructions, mcp, hooks, settings and marketplace plugins"
 run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --dry-run"
 
 [tasks."config:apply"]
-description = "config-sync: apply serve, instructions, mcp, hooks and marketplace plugins"
+description = "config-sync: apply serve, instructions, mcp, hooks, settings and marketplace plugins"
 run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py"
 
 [tasks."serve:check"]
@@ -88,6 +88,14 @@ run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --dry-run 
 [tasks."mcp:apply"]
 description = "config-sync apply for MCP servers only"
 run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --kind mcp"
+
+[tasks."settings:check"]
+description = "config-sync dry run for client settings only"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --dry-run --kind settings"
+
+[tasks."settings:apply"]
+description = "config-sync apply for client settings only"
+run = "uv run --quiet --with tomlkit --python 3.14 bin/config_sync.py --kind settings"
 
 [tasks."hooks:check"]
 description = "config-sync dry run for event hooks only"

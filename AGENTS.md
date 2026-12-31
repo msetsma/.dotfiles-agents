@@ -84,7 +84,7 @@ copy either here.
 
 ## Skills, skill packs, plugins, hooks, instructions
 
-Alongside servers, the catalog owns five more kinds:
+Alongside servers, the catalog owns six more kinds:
 
 - **Skills**: `catalog/skills/<name>.toml` (definition) plus
   `catalog/skills/<name>/SKILL.md` (content), symlinked into each listed client's
@@ -102,6 +102,8 @@ Alongside servers, the catalog owns five more kinds:
 - **Hooks**: `catalog/hooks/<name>.toml`, merged additively into each listed
   client's hook map (Claude Code, Codex). See
   [`catalog/hooks/example-hook.toml`](catalog/hooks/) for the shape.
+- **Settings**: `catalog/settings/<name>.toml` with a `[values]` table. Each key
+  replaces the same top-level key in the client's settings file (Claude Code).
 - **Instructions**: `catalog/instructions/<name>.toml` (definition) plus
   `<name>.md` (content), merged into a marked block in each listed client's
   global instruction file (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`). Only the marked block is rewritten; notes you write
