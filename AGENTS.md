@@ -124,10 +124,8 @@ apply by hand.
 
 Mods (hooks-module plugins: panes, bands, status line, toasts, tool-call
 guards) keep their source outside this repo, each in its own repo under
-github.com/msetsma (the sidebar is
-[msetsma/claude-sidebar](https://github.com/msetsma/claude-sidebar)). `mods/`
-holds only the `msetsma-mods` marketplace, which lists each mod by GitHub
-source. To add one, create the repo, add a
+github.com/msetsma. `mods/` holds only the `msetsma-mods` marketplace, which
+lists each mod by GitHub source. It lists none right now. To add one, create the repo, add a
 `{"source": "github", "repo": "msetsma/<repo>"}` entry to
 `mods/.claude-plugin/marketplace.json`, then add a catalog plugin entry with
 `plugin = "<name>@msetsma-mods"` and a `[marketplace]` block of

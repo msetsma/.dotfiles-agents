@@ -8,18 +8,14 @@ GitHub source, the same way third-party plugins come in.
 
 ## Mods
 
-| Mod | Repo | What it does |
-|---|---|---|
-| `style` | [msetsma/claude-style](https://github.com/msetsma/claude-style) | Restyles Claude Code's UI, each part set in the `/style` pane (↑↓ move between rows, ←→ change the value): prompt bubbles (left or right aligned), reply cards, tool-call rails or cards whose folded output opens on a press, a frame around plugin bands, notices, mode badges as filled pills, the prompt hint, a tab over question dialogs and the turn-time line. Cards take labels in their top border and fills. Colors are nine numbered slots drawn from the Claude theme or one of ten built-in palettes (Catppuccin, Dracula, Tokyo Night, Gruvbox, Nord, One Dark, Solarized, Rosé Pine, Monokai, Everforest). |
-| `sidebar` | [msetsma/claude-sidebar](https://github.com/msetsma/claude-sidebar) | `/sidebar` toggles a pane with model, turns, burn rate ($/hr, $/turn), context and rate-limit bars with reset times, cost, git branch, ahead/behind and the changed files from `git status` with `+add −del` (click to copy), quick-prompt buttons that fill the composer (edit them in place), slash commands (skills, plugin and user commands, MCP prompts) grouped by package (click to fill `/name`), todos, subagents, MCP servers with per-server call and token estimates, tool activity (running calls spin with a live timer, merged repeats, click to copy) and failed calls (click to expand). Click a header to collapse it; ⚙ sets each section to show/auto/hide, the row count, and the look: icon set (unicode, Nerd Font, ASCII), bar style, color and width, header rule, spacing, spinner and bar motion, saved across sessions. Refreshes every 5 s. |
+None right now.
 
-### Hook order and `style`
+### Hook order
 
 Mods in the same tier nest in `enabledPlugins` order in `~/.claude/settings.json`,
 first outermost. A band hook that answers without calling `next` hides
-everything beneath it, so `style` only frames a mod's band when it sits above
-it: `style@msetsma-mods` stays first in `enabledPlugins`. Its catalog entry
-sets `order = 0`, and sync puts plugins with an `order` first, lowest first.
+everything beneath it. To put a mod first, set `order` in its catalog entry:
+sync puts plugins with an `order` first, lowest first.
 
 ### Installing from the private repos
 
@@ -83,7 +79,7 @@ A mod repo has this shape:
    marketplace and installs and enables the mod. If the install fails because
    the marketplace listing is stale, run
    `claude plugin marketplace update msetsma-mods` and sync again.
-6. Add a row to the Mods table above and to the Claude Code plugins table in
+6. List it under Mods above and under Claude Code plugins in
    the root [`README.md`](../README.md).
 
 ## Editing a mod

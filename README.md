@@ -329,10 +329,8 @@ None right now. To add one, create `catalog/instructions/<name>.toml` and
 
 ### Claude Code plugins
 
-| Plugin | Marketplace | What it does |
-|---|---|---|
-| `style` | [`mods/`](mods/) (msetsma-mods) | Restyles Claude Code from a `/style` pane. Keep it first among mods in `enabledPlugins` |
-| `sidebar` | [`mods/`](mods/) (msetsma-mods) | A `/sidebar` pane: usage, cost, git, todos, subagents, MCP servers, tool activity |
+None right now. To add one, create `catalog/plugins/<name>.toml` and run
+`mise run sync`.
 
 Pi packages are managed outside this repo. No pi packages are cataloged.
 
