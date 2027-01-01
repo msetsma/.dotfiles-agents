@@ -26,6 +26,9 @@
 #       container   = key path to the event -> hook-list map
 #       style       = hook renderer (claude-code / codex)
 #
+#   [<client>.settings] top-level keys of a JSON settings file
+#       path        = the client's settings.json
+#
 #   [<client>.instructions]  global instruction file (managed markdown block)
 #       path        = the client's global instruction file (AGENTS.md / CLAUDE.md)
 #
@@ -67,6 +70,9 @@ path      = "~/.claude/settings.json"
 format    = "json"
 container = ["hooks"]
 style     = "claude-code"
+
+[claude-code.settings]
+path = "~/.claude/settings.json"
 
 # Claude Code's global instructions. config-sync owns a marked block; the rest
 # of CLAUDE.md (hand-written rules, other tools' blocks) is left alone.

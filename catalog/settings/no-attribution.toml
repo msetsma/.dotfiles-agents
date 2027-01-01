@@ -1,0 +1,9 @@
+name        = "no-attribution"
+description = "No Claude line or session link in commit messages and pull requests."
+clients     = ["claude-code"]
+
+# Each key here replaces the same top-level key in the client's settings file.
+[values.attribution]
+commit     = ""
+pr         = ""
+sessionUrl = false

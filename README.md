@@ -49,6 +49,7 @@ exists, so the first `mise run update` needs the personal key in
 │   ├── skillpacks/*.toml   # whole repos of skills, copied from a cached git clone
 │   ├── plugins/<name>.toml # Claude Code plugins
 │   ├── hooks/<name>.toml   # Claude Code and Codex hooks
+│   ├── settings/<name>.toml # Claude Code settings
 │   ├── instructions/*.toml # per-agent prompts (text in <name>.md)
 │   ├── clients.toml        # where each agent keeps each kind of resource
 │   ├── paths.toml          # command paths and ${VARS} for the Mac
@@ -95,7 +96,7 @@ entries are cleaned up without touching hand-made entries:
 
 | Way         | Used for           | What it does                                                       |
 |-------------|--------------------|--------------------------------------------------------------------|
-| **merge**   | MCP servers, hooks, Claude Code plugins | Rewrites only the entries owned by the catalog. Hand-made entries and Codex `tools` approvals stay untouched. |
+| **merge**   | MCP servers, hooks, settings, Claude Code plugins | Rewrites only the entries owned by the catalog. Hand-made entries and Codex `tools` approvals stay untouched. |
 | **symlink** | skills             | Links each catalog skill into the agent's folder.                  |
 | **copy**    | skill packs        | Clones each pack once into the state cache and copies its skills into each client (Antigravity skips linked skills). |
 | **block**   | instructions       | Replaces one marked section of the agent's global file.            |
@@ -114,6 +115,7 @@ comments in it, and never logs rendered entries or tokens.
 | Claude Code    | skill packs  | `~/.claude/skills/`                                               | install  |
 | Claude Code    | plugins      | `~/.claude/settings.json` → `enabledPlugins` + `extraKnownMarketplaces` + `pluginConfigs` | merge    |
 | Claude Code    | hooks        | `~/.claude/settings.json` → `hooks`                               | merge    |
+| Claude Code    | settings     | `~/.claude/settings.json` → the keys the catalog sets             | merge    |
 | Claude Code    | instructions | `~/.claude/CLAUDE.md`                                             | block    |
 | Claude Desktop | mcp          | `~/Library/Application Support/Claude/claude_desktop_config.json` | merge    |
 | Codex          | mcp          | `~/.codex/config.toml` → `[mcp_servers]`                          | merge    |
@@ -131,6 +133,7 @@ catalog/skills/<name>.toml       # + <name>/SKILL.md
 catalog/skillpacks/<name>.toml   # a GitHub repo and branch full of skills
 catalog/plugins/<name>.toml      # a [marketplace] block + plugin id
 catalog/hooks/<name>.toml        # event + matcher + command
+catalog/settings/<name>.toml     # keys for a client's settings file
 catalog/instructions/<name>.toml # + <name>.md
 ```
 
@@ -148,6 +151,8 @@ catalog/instructions/<name>.toml # + <name>.md
     first. Claude Code stacks mods in that order.
   - Install plugins here, never with `claude plugin install`.
 - **Hooks** are added next to any hooks you already have.
+- **Settings** set top-level keys in Claude Code's `settings.json` from a
+  `[values]` table. Every other key stays as it is.
 - **Instructions** are written per agent (Claude Code, Codex) inside a
   `<!-- dotfiles-agents:begin/end -->` block.
 `hooks/example-hook.toml` is a template to copy.
@@ -158,7 +163,7 @@ Delete the item's catalog entry, then run `mise run sync` on each machine. Each
 machine has a record of what sync wrote there, so sync takes out whatever the
 catalog no longer has:
 
-- MCP servers and hooks are taken out of each agent's config.
+- MCP servers, hooks and settings are taken out of each agent's config.
 - Skill symlinks and skill pack copies are deleted.
 - Claude Code plugins are turned off and uninstalled. If no other plugin uses
   that plugin's marketplace, sync removes the marketplace too.
@@ -321,6 +326,15 @@ Short command names like `uv`, `npx` and `entra-mcp` are looked up in
 | `python-clean` | Claude Code | `PostToolUse` (`Write\|Edit\|MultiEdit`) | Runs `bin/clean-python` on Python an agent writes: fixes and formats it with ruff (unless that would rewrite old code), runs the quick [Python gate](#python-gate) checks, and reports the new problems |
 | `python-clean-stop` | Claude Code | `Stop` | Won't let the turn end while Python written this session still fails the full gate (including vulture and ty) |
 | `example-hook` | none | `SessionStart` | Template: a hook that does nothing, to copy |
+
+### Settings
+
+| Setting | Agents | What it does |
+|---|---|---|
+| `no-attribution` | Claude Code | Keeps the Claude line and session link out of commit messages and pull requests |
+
+Codex reads this choice from the OpenAI account, not from a local file.
+Antigravity has no known setting for it.
 
 ### Instructions
 
@@ -536,11 +550,12 @@ Other report messages:
    `catalog/skills/<name>/SKILL.md`. Tag it `macos` if it needs Mac-only tools.
 3. **Skill pack:** add `catalog/skillpacks/<name>.toml` (`repo`, `ref`,
    `clients`). Don't run `npx skills add` yourself.
-4. **Hook:** add `catalog/hooks/<name>.toml`.
+4. **Hook or setting:** add `catalog/hooks/<name>.toml` or
+   `catalog/settings/<name>.toml`.
 5. **Plugin:** add `catalog/plugins/<name>.toml` with `plugin` and a
    `[marketplace]` block for Claude Code.
 6. **Instruction:** add `catalog/instructions/<name>.toml` and `<name>.md`.
 7. **Removing something:** delete its catalog entry ([details](#removing-things)).
 8. Run `mise run check`, then `mise run sync`.
 9. Add, update or delete its row in the [Inventory](#inventory). Every server,
-   skill, skill pack, plugin, hook, and instruction has one.
+   skill, skill pack, plugin, hook, setting, and instruction has one.
